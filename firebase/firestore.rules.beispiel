@@ -60,6 +60,29 @@ service cloud.firestore {
         && freigeschaltet(mailCode());
     }
 
+    // ---------- Freigabe der anderen Lernplattformen (seit 22.11.2026) ----------
+    // Ein Kind darf in den Stand einer der zwoelf anderen Plattformen nur
+    // schreiben, wenn sie in oeffentlich/plattformen ausdruecklich offen
+    // ist (true). Fehlt das Dokument, der Schluessel oder steht dort etwas
+    // anderes als true: gesperrt. Ausnahme ist das Testkind (testkind: true
+    // in kinder/<code>, Reiter Plattformen im Lehrerbereich). Fuer die
+    // Lehrkraft gilt das nicht. Lesen bleibt fuer das Kind erlaubt, damit
+    // die Plattformen beim Anmelden nicht haengen.
+    // Kosten: oeffentlich/plattformen ist ein Lesevorgang mehr je Schreiben.
+    // kinder/<code> wird fuer freigeschaltet() ohnehin schon gelesen.
+    // Schluessel wie in PLATTFORMEN (js/lehrer.js) und freigabeSchluessel().
+    function plattformOffen(schluessel) {
+      return exists(/databases/$(database)/documents/oeffentlich/plattformen)
+        && get(/databases/$(database)/documents/oeffentlich/plattformen).data.get(schluessel, false) == true;
+    }
+    // Nur nach freigeschaltet(code) aufrufen: Dann gibt es kinder/<code>.
+    function istTestkind(code) {
+      return get(/databases/$(database)/documents/kinder/$(code)).data.get('testkind', false) == true;
+    }
+    function plattformSchreibbar(schluessel, code) {
+      return plattformOffen(schluessel) || istTestkind(code);
+    }
+
     // ---------- Kinderliste: Vorname und Code ----------
     // get   = ein einzelnes Kind gezielt nachschlagen
     // list  = die ganze Liste durchblaettern (nur Lehrkraft)
@@ -234,6 +257,7 @@ service cloud.firestore {
       // Sicherung wieder einlesen kann.
       allow create, update: if istLehrer()
                             || (istKind(code) && freigeschaltet(code)
+                                && plattformSchreibbar('zahlenschwarm', code)
                                 && zsStandGueltig(request.resource.data));
 
       allow delete: if istLehrer();
@@ -272,6 +296,7 @@ service cloud.firestore {
       // Sicherung wieder einlesen kann.
       allow create, update: if istLehrer()
                             || (istKind(code) && freigeschaltet(code)
+                                && plattformSchreibbar('flaschenpost', code)
                                 && fpStandGueltig(request.resource.data));
 
       allow delete: if istLehrer();
@@ -309,6 +334,7 @@ service cloud.firestore {
       // Sicherung wieder einlesen kann.
       allow create, update: if istLehrer()
                             || (istKind(code) && freigeschaltet(code)
+                                && plattformSchreibbar('riffakten', code)
                                 && raStandGueltig(request.resource.data));
 
       allow delete: if istLehrer();
@@ -377,6 +403,7 @@ service cloud.firestore {
       // Sicherung wieder einlesen kann.
       allow create, update: if istLehrer()
                             || (istKind(code) && freigeschaltet(code)
+                                && plattformSchreibbar('seesternwerkstatt', code)
                                 && swStandGueltig(request.resource.data));
 
       allow delete: if istLehrer();
@@ -416,6 +443,7 @@ service cloud.firestore {
       // Sicherung wieder einlesen kann.
       allow create, update: if istLehrer()
                             || (istKind(code) && freigeschaltet(code)
+                                && plattformSchreibbar('korallenriff', code)
                                 && krStandGueltig(request.resource.data));
 
       allow delete: if istLehrer();
@@ -496,6 +524,7 @@ service cloud.firestore {
       // Sicherung wieder einlesen kann.
       allow create, update: if istLehrer()
                             || (istKind(code) && freigeschaltet(code)
+                                && plattformSchreibbar('chancenbucht', code)
                                 && cbStandGueltig(request.resource.data));
 
       allow delete: if istLehrer();
@@ -576,6 +605,7 @@ service cloud.firestore {
       // Sicherung wieder einlesen kann.
       allow create, update: if istLehrer()
                             || (istKind(code) && freigeschaltet(code)
+                                && plattformSchreibbar('leuchtturmuhr', code)
                                 && luStandGueltig(request.resource.data));
 
       allow delete: if istLehrer();
@@ -649,6 +679,7 @@ service cloud.firestore {
       // Sicherung wieder einlesen kann.
       allow create, update: if istLehrer()
                             || (istKind(code) && freigeschaltet(code)
+                                && plattformSchreibbar('kieselwaage', code)
                                 && kwStandGueltig(request.resource.data));
 
       allow delete: if istLehrer();
@@ -742,6 +773,7 @@ service cloud.firestore {
       // Sicherung wieder einlesen kann.
       allow create, update: if istLehrer()
                             || (istKind(code) && freigeschaltet(code)
+                                && plattformSchreibbar('walgesang', code)
                                 && wgStandGueltig(request.resource.data));
 
       allow delete: if istLehrer();
@@ -827,6 +859,7 @@ service cloud.firestore {
       allow list:   if istLehrer();
       allow create, update: if istLehrer()
                             || (istKind(code) && freigeschaltet(code)
+                                && plattformSchreibbar('zeitenstrom', code)
                                 && zeStandGueltig(request.resource.data));
       allow delete: if istLehrer();
     }
@@ -920,6 +953,7 @@ service cloud.firestore {
       // Sicherung wieder einlesen kann.
       allow create, update: if istLehrer()
                             || (istKind(code) && freigeschaltet(code)
+                                && plattformSchreibbar('satzwerft', code)
                                 && saStandGueltig(request.resource.data));
 
       allow delete: if istLehrer();
@@ -951,6 +985,7 @@ service cloud.firestore {
       // Sicherung wieder einlesen kann.
       allow create, update: if istLehrer()
                             || (istKind(code) && freigeschaltet(code)
+                                && plattformSchreibbar('abyss', code)
                                 && anStandGueltig(request.resource.data));
 
       allow delete: if istLehrer();
@@ -989,6 +1024,40 @@ service cloud.firestore {
       allow create, update: if istLehrer() && id == 'plattformen'
                             && freigabeGueltig(request.resource.data);
       allow delete: if false;
+    }
+
+    // ---------- Protokoll (seit 22.11.2026) ----------
+    // Ein Dokument je Vorgang: Loeschen, Zuruecksetzen, Auskunft, Sicherung,
+    // Sperren, Freischalten, Freigabe, Testkind, Datenpanne (js/lehrer.js:
+    // protokolliere). Nachweis nach PDPA (Durchfuehrungsbestimmungen Art. 12)
+    // und der MOE-Vorgabe fuer Privatschulen (Art. 17, 19).
+    // Kein Vorname: nur Codes. zeit ist die Serverzeit und laesst sich nicht
+    // vordatieren, wer ist die Adresse der Anmeldung. Ein Eintrag wird nie
+    // geaendert. Loeschen erst nach fuenf Jahren (1826 Tage), weil
+    // Loeschnachweise fuenf Jahre bleiben muessen (MOE Art. 19).
+    // text und massnahmen gibt es nur bei einer Datenpanne (aktion 'vorfall').
+    function protokollAktionen() {
+      return ['kind_loeschen', 'inaktiv_loeschen', 'perlentaucher_zuruecksetzen', 'plattform_zuruecksetzen', 'auskunft', 'sicherung_herunterladen', 'sicherung_zurueckgespielt', 'kind_sperren', 'kinder_freigeschaltet', 'freigabe_geaendert', 'testkind_gesetzt', 'testkind_entfernt', 'vorfall'];
+    }
+    function protokollGueltig(d) {
+      return d.keys().hasOnly(['zeit', 'aktion', 'codes', 'plattformen', 'anzahl', 'wer', 'datum', 'text', 'massnahmen'])
+        && d.keys().hasAll(['zeit', 'aktion', 'codes', 'plattformen', 'anzahl', 'wer'])
+        && d.zeit == request.time
+        && d.aktion in protokollAktionen()
+        && d.codes is list && d.codes.size() <= 60
+        && d.plattformen is list && d.plattformen.size() <= 20
+        && d.anzahl is int && d.anzahl >= 0 && d.anzahl <= 1000000
+        && d.wer == request.auth.token.email
+        && (!('datum' in d) || (d.datum is string && d.datum.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && (!('text' in d) || (d.aktion == 'vorfall' && d.text is string && d.text.size() <= 500))
+        && (!('massnahmen' in d) || (d.aktion == 'vorfall' && d.massnahmen is string && d.massnahmen.size() <= 500));
+    }
+
+    match /protokoll/{id} {
+      allow read:   if istLehrer();
+      allow create: if istLehrer() && protokollGueltig(request.resource.data);
+      allow update: if false;
+      allow delete: if istLehrer() && resource.data.zeit < request.time - duration.value(1826, 'd');
     }
 
     // ---------- Alles Uebrige ist gesperrt ----------

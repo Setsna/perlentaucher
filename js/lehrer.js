@@ -3,7 +3,8 @@
    Zwei Ebenen (BEREICHE): oben die Bereiche, darunter ihre Reiter.
    Perlentaucher: Fortschritt | Auswertung | Lernwörter | Sachthemen |
    Einstellungen | Bilder. Abyss of Numbers: Klasse | Schwierige
-   Aufgaben. Verwaltung: Kinder | Sicherung | Plattformen.
+   Aufgaben. Verwaltung: Kinder | Sicherung | Plattformen | Protokoll |
+   Datenpanne | Löschroutine.
    Anmeldung mit Google. Wer in den Firestore-Regeln nicht als
    Lehrkraft eingetragen ist, sieht hier nichts.
    ========================================================== */
@@ -18,7 +19,7 @@
   // erste Bereich mit seinem ersten Reiter ist der Start. Ein neuer Bereich
   // (Abyss of Numbers, Etappe 3) ist ein Eintrag hier plus sein Reiter in
   // reiterName() und zeichnen(). Eine Zeile, damit der Test sie findet.
-  var BEREICHE = [{ id: 'perlentaucher', name: 'Perlentaucher', reiter: ['fortschritt', 'auswertung', 'woerter', 'themen', 'einstellungen', 'bilder'] }, { id: 'abyss', name: 'Abyss of Numbers', reiter: ['an_klasse', 'an_schwer'] }, { id: 'verwaltung', name: 'Verwaltung', reiter: ['kinder', 'sicherung', 'plattformen'] }];
+  var BEREICHE = [{ id: 'perlentaucher', name: 'Perlentaucher', reiter: ['fortschritt', 'auswertung', 'woerter', 'themen', 'einstellungen', 'bilder'] }, { id: 'abyss', name: 'Abyss of Numbers', reiter: ['an_klasse', 'an_schwer'] }, { id: 'verwaltung', name: 'Verwaltung', reiter: ['kinder', 'sicherung', 'plattformen', 'protokoll', 'datenpanne', 'loeschroutine'] }];
   var zuletztReiter = {};   // Bereich -> zuletzt offener Reiter
 
   // Stände der anderen Lernplattformen im gemeinsamen Konto: je Kind ein Dokument
@@ -230,6 +231,9 @@
       : reiter === 'bilder' ? tabBilder()
       : reiter === 'sicherung' ? tabSicherung()
       : reiter === 'plattformen' ? tabPlattformen()
+      : reiter === 'protokoll' ? tabProtokoll()
+      : reiter === 'datenpanne' ? tabDatenpanne()
+      : reiter === 'loeschroutine' ? tabLoeschroutine()
       : reiter === 'an_klasse' ? tabAnKlasse()
       : reiter === 'an_schwer' ? tabAnSchwer()
       : tabFortschritt();
@@ -265,6 +269,9 @@
     if (reiter === 'bilder') bindeBilder();
     if (reiter === 'sicherung') bindeSicherung();
     if (reiter === 'plattformen') bindePlattformen();
+    if (reiter === 'protokoll') bindeProtokoll();
+    if (reiter === 'datenpanne') bindeDatenpanne();
+    if (reiter === 'loeschroutine') bindeLoeschroutine();
     if (reiter === 'an_klasse') bindeAbyss();
     if (reiter === 'an_schwer') bindeAbyss();
   }
@@ -282,6 +289,7 @@
       fortschritt: 'Fortschritt', auswertung: 'Auswertung', woerter: 'Lernwörter (' + woerter.length + ')',
       themen: 'Sachthemen (' + fragen.length + ')', einstellungen: 'Einstellungen', bilder: 'Bilder',
       kinder: 'Kinder (' + kinder.length + ')', sicherung: 'Sicherung', plattformen: 'Plattformen',
+      protokoll: 'Protokoll', datenpanne: 'Datenpanne', loeschroutine: 'Löschroutine (Juli)',
       an_klasse: 'Klasse', an_schwer: 'Schwierige Aufgaben'
     };
     return namen[id] || esc(id);
@@ -1836,6 +1844,13 @@
     d.geaendert = jetzt;
     return d;
   }
+  // Was sich beim Speichern geändert hat, für das Protokoll: ["abyss:offen", …].
+  // Ohne altes Dokument zählt jede Plattform als geändert.
+  function freigabeAenderungen(alt, neu) {
+    return PLATTFORMEN.filter(function (pf) {
+      return !alt || (alt[pf.schluessel] === true) !== (neu[pf.schluessel] === true);
+    }).map(function (pf) { return pf.schluessel + ':' + (neu[pf.schluessel] === true ? 'offen' : 'zu'); });
+  }
   function zeitText(ms) {
     if (typeof ms !== 'number' || !isFinite(ms)) return 'unbekannt';
     var d = new Date(ms), z = function (n) { return (n < 10 ? '0' : '') + n; };
@@ -1922,14 +1937,18 @@
     var daten = freigabeDaten(freigabe.entwurf, Date.now());
     knopf.disabled = true;
     m.innerHTML = '<div class="melden">Wird gespeichert …</div>';
+    var vorher = freigabe.doc;
     db.collection('oeffentlich').doc('plattformen').set(daten).then(function () {
       freigabe.doc = daten;
       freigabe.entwurf = freigabeEntwurf(daten);
       var zu = PLATTFORMEN.filter(function (pf) { return !daten[pf.schluessel]; }).map(function (pf) { return pf.name; });
-      melde('Gespeichert (' + esc(zeitText(daten.geaendert)) + '). ' + (zu.length
-        ? 'Gesperrt: ' + esc(zu.join(', ')) + '. Alle anderen sind offen.'
-        : 'Alle Plattformen sind offen.'));
-      zeichnen();
+      var geaendert = freigabeAenderungen(vorher, daten);
+      return protokolliere({ aktion: 'freigabe_geaendert', plattformen: geaendert, anzahl: geaendert.length }).then(function (ok) {
+        meldeMitProtokoll('Gespeichert (' + esc(zeitText(daten.geaendert)) + '). ' + (zu.length
+          ? 'Gesperrt: ' + esc(zu.join(', ')) + '. Alle anderen sind offen.'
+          : 'Alle Plattformen sind offen.'), ok);
+        zeichnen();
+      });
     }).catch(function (e) {
       knopf.disabled = false;
       m.innerHTML = '<div class="melden fehler">Nicht gespeichert: ' + freigabeFehlerText(e) +
@@ -1943,7 +1962,9 @@
     var aenderung = an ? { testkind: true } : { testkind: firebase.firestore.FieldValue.delete() };
     db.collection('kinder').doc(id).update(aenderung).then(function () {
       if (an) k.testkind = true; else delete k.testkind;
-      melde(esc(k.vorname) + (an ? ' ist jetzt als Testkind markiert.' : ' ist kein Testkind mehr.'));
+      return protokolliere({ aktion: an ? 'testkind_gesetzt' : 'testkind_entfernt', codes: [id], anzahl: 1 });
+    }).then(function (ok) {
+      meldeMitProtokoll(esc(k.vorname) + (an ? ' ist jetzt als Testkind markiert.' : ' ist kein Testkind mehr.'), ok);
       zeichnen();
     }).catch(function (e) {
       melde('Nicht gespeichert: ' + esc(e && e.message), 'fehler');
@@ -1972,6 +1993,379 @@
   }
 
   // ==========================================================
+  //  Protokoll (seit v76, 22.11.2026)
+  //  Ein Dokument je Vorgang in der Sammlung protokoll: Löschen,
+  //  Zurücksetzen, Auskunft, Sicherung, Sperren, Freischalten,
+  //  Plattform-Freigabe, Testkind, Datenpanne. Nachweis nach PDPA
+  //  (Durchführungsbestimmungen Art. 12) und MOE-Vorgabe für
+  //  Privatschulen (Art. 17, 19). Kein Vorname, nur Codes. zeit ist die
+  //  Serverzeit, wer die Adresse der Anmeldung; beides prüfen die Regeln.
+  //  Einträge lassen sich nicht ändern und erst nach fünf Jahren löschen.
+  //  Geschrieben wird erst NACH der Aktion. Klappt das Schreiben nicht,
+  //  bleibt die Aktion, und die Meldung trägt eine Warnung.
+  // ==========================================================
+  // Aktionen wie in protokollAktionen() der Firestore-Regeln. Eine Zeile, damit der Test sie findet.
+  var PROTOKOLL_AKTIONEN = { kind_loeschen: 'Kind gelöscht (alle Plattformen)', inaktiv_loeschen: 'Lange inaktives Kind gelöscht', perlentaucher_zuruecksetzen: 'Perlentaucher zurückgesetzt', plattform_zuruecksetzen: 'Plattform zurückgesetzt', auskunft: 'Auskunft erstellt', sicherung_herunterladen: 'Sicherung heruntergeladen', sicherung_zurueckgespielt: 'Sicherung zurückgespielt', kind_sperren: 'Zugang gesperrt', kinder_freigeschaltet: 'Kinder freigeschaltet', freigabe_geaendert: 'Plattform-Freigabe geändert', testkind_gesetzt: 'Als Testkind markiert', testkind_entfernt: 'Testkind-Kennzeichen entfernt', vorfall: 'Datenpanne erfasst' };
+  var protokoll = { stand: 'neu', liste: [], fehler: '' };   // stand: neu | laedt | da | fehler
+
+  // Der Eintrag, wie er gespeichert wird. Codes klein und nur [a-z0-9],
+  // höchstens 60; text und massnahmen nur bei einer Datenpanne.
+  function protokollDaten(e, wer, zeit) {
+    var d = {
+      zeit: zeit,
+      aktion: String(e.aktion),
+      codes: (e.codes || []).map(function (c) { return String(c).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8); })
+        .filter(function (c) { return c.length > 0; }).slice(0, 60),
+      plattformen: (e.plattformen || []).map(function (p) { return String(p).slice(0, 40); }).slice(0, 20),
+      anzahl: Math.max(0, Math.min(1000000, Math.floor(zahl(e.anzahl)))),
+      wer: String(wer || '')
+    };
+    if (d.aktion === 'vorfall') {
+      d.text = String(e.text || '').slice(0, 500);
+      d.massnahmen = String(e.massnahmen || '').slice(0, 500);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(e.datum || ''))) d.datum = e.datum;
+    }
+    return d;
+  }
+
+  // Schreibt einen Eintrag. Ergebnis ist immer true oder false, nie ein
+  // Fehler: Die eigentliche Aktion ist dann schon passiert.
+  function protokolliere(e) {
+    try {
+      return db.collection('protokoll').add(protokollDaten(e, nutzer && nutzer.email,
+          firebase.firestore.FieldValue.serverTimestamp()))
+        .then(function () { protokoll.stand = 'neu'; return true; }, function () { return false; });
+    } catch (x) { return Promise.resolve(false); }
+  }
+  function protokollWarnung(ok) {
+    return ok ? '' : ' <b>Achtung: Der Eintrag im Protokoll konnte nicht gespeichert werden.</b> ' +
+      'Bitte Datum, Vorgang und Code von Hand notieren.';
+  }
+  // melde() für eine protokollierte Aktion: bei fehlendem Eintrag gelb mit Warnung.
+  function meldeMitProtokoll(text, ok) { melde(text + protokollWarnung(ok), ok ? 'ok' : 'warn'); }
+
+  // Serverzeit (Firestore-Zeitstempel, in der Sicherung { seconds }) in ms; sonst null.
+  function zeitMs(z) {
+    if (z && typeof z.toMillis === 'function') return z.toMillis();
+    if (z && typeof z.seconds === 'number' && isFinite(z.seconds)) return z.seconds * 1000;
+    return null;
+  }
+  // "abyss:offen" -> "Abyss of Numbers (offen)"
+  function plattformText(s) {
+    var t = String(s).split(':');
+    var pf = PLATTFORMEN.filter(function (x) { return x.schluessel === t[0]; })[0];
+    var name = pf ? pf.name : (t[0] === 'perlentaucher' ? 'Perlentaucher' : t[0]);
+    var zusatz = { offen: 'offen', zu: 'gesperrt', alles: 'alles', perlen: 'nur Perlen' }[t[1]] || t[1];
+    return name + (t.length > 1 ? ' (' + zusatz + ')' : '');
+  }
+  function alsListe(x) { return Array.isArray(x) ? x : []; }
+
+  function protokollZeile(p) {
+    var vorfall = p.aktion === 'vorfall'
+      ? (p.datum ? 'Entdeckt am ' + p.datum + ': ' : '') + String(p.text || '') + (p.massnahmen ? ' Maßnahmen: ' + p.massnahmen : '')
+      : '';
+    return '<tr><td style="white-space:nowrap">' + esc(zeitText(zeitMs(p.zeit))) + '</td>' +
+      '<td>' + esc(PROTOKOLL_AKTIONEN[p.aktion] || p.aktion) + '</td>' +
+      '<td class="code">' + alsListe(p.codes).map(function (c) { return esc(fmtCode(String(c))); }).join(', ') + '</td>' +
+      '<td>' + esc(alsListe(p.plattformen).map(plattformText).join(', ')) + '</td>' +
+      '<td class="num">' + zahl(p.anzahl) + '</td>' +
+      '<td>' + esc(p.wer) + '</td><td>' + esc(vorfall) + '</td></tr>';
+  }
+
+  // CSV: Semikolon, alle Felder. Was mit = + - @ anfängt, bekommt ein ',
+  // damit eine Tabellenkalkulation es nicht als Formel ausführt.
+  function csvZelle(v) {
+    var t = String(v == null ? '' : v);
+    if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
+    return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  }
+  function protokollCsv(eintraege) {
+    var kopf = ['zeit', 'aktion', 'codes', 'plattformen', 'anzahl', 'wer', 'datum', 'text', 'massnahmen'];
+    return [kopf.join(';')].concat(eintraege.map(function (p) {
+      var ms = zeitMs(p.zeit);
+      return [ms === null ? '' : new Date(ms).toISOString(), p.aktion,
+        alsListe(p.codes).map(function (c) { return String(c).toUpperCase(); }).join(' '),
+        alsListe(p.plattformen).join(' '), zahl(p.anzahl), p.wer, p.datum, p.text, p.massnahmen].map(csvZelle).join(';');
+    })).join('\n');
+  }
+
+  function protokollFehlerText(e) {
+    return e && e.code === 'permission-denied'
+      ? 'Die Firestore-Regeln erlauben das noch nicht (Block „protokoll“ fehlt oder ist nicht veröffentlicht).'
+      : esc((e && e.message) || 'unbekannter Fehler');
+  }
+  function protokollLaden() {
+    protokoll.stand = 'laedt';
+    return db.collection('protokoll').orderBy('zeit', 'desc').limit(200).get().then(function (snap) {
+      protokoll.liste = [];
+      snap.forEach(function (d) { protokoll.liste.push(d.data()); });
+      protokoll.stand = 'da';
+    }).catch(function (e) {
+      protokoll.stand = 'fehler';
+      protokoll.fehler = protokollFehlerText(e);
+    }).then(function () { if (reiter === 'protokoll') zeichnen(); });
+  }
+
+  function tabProtokoll() {
+    var inhalt;
+    if (protokoll.stand === 'fehler') {
+      inhalt = '<div class="melden fehler">Das Protokoll konnte nicht geladen werden: ' + protokoll.fehler + '</div>' +
+        '<div class="knopfreihe"><button class="btn" id="pkneu">Noch einmal laden</button></div>';
+    } else if (protokoll.stand !== 'da') {
+      inhalt = '<p class="muted">Wird geladen …</p>';
+    } else {
+      inhalt = (protokoll.liste.length
+        ? '<div class="tabwrap"><table class="tabelle"><thead><tr><th>Zeitpunkt</th><th>Vorgang</th><th>Codes</th>' +
+          '<th>Plattformen</th><th>Anzahl</th><th>Wer</th><th>Datenpanne</th></tr></thead><tbody>' +
+          protokoll.liste.map(protokollZeile).join('') + '</tbody></table></div>' +
+          (protokoll.liste.length >= 200 ? '<p class="muted">Hier stehen die neuesten 200 Einträge. Die CSV enthält alle.</p>' : '')
+        : '<p class="muted">Noch keine Einträge.</p>') +
+        '<div class="knopfreihe"><button class="btn" id="pkcsv">Alles als CSV herunterladen</button>' +
+        '<button class="btn ghost" id="pkneu">Neu laden</button></div>';
+    }
+    return '<h2 class="sec">Protokoll</h2>' +
+      '<div class="hinweis">Hier steht automatisch jeder Vorgang mit Kinderdaten: Löschen, Zurücksetzen, Auskunft, ' +
+      'Sicherung, Sperren, Freischalten, Plattform-Freigabe, Testkind und erfasste Datenpannen. ' +
+      'Keine Vornamen, nur Codes. „Anzahl“ ist die Zahl der gelöschten oder geschriebenen Datensätze ' +
+      '(beim Freischalten: Kinder). Einträge lassen sich nicht ändern und erst nach fünf Jahren löschen, ' +
+      'weil Löschnachweise so lange bleiben müssen. Das Anmeldekonto eines Codes in der Firebase-Konsole ' +
+      '(Authentication) steht hier nicht; das löschst und notierst du selbst.</div>' +
+      '<section class="card">' + inhalt + '<div id="pkmeldung"></div></section>';
+  }
+
+  function protokollCsvLaden() {
+    var m = el('pkmeldung');
+    m.innerHTML = '<div class="melden">Wird zusammengestellt …</div>';
+    db.collection('protokoll').orderBy('zeit', 'desc').get().then(function (snap) {
+      var alle = [];
+      snap.forEach(function (d) { alle.push(d.data()); });
+      var ok = alsDateiSichern('protokoll-' + heuteFuerDateiname() + '.csv', protokollCsv(alle));
+      m.innerHTML = ok ? '<div class="melden ok">' + alle.length + ' Einträge heruntergeladen.</div>'
+                       : '<div class="melden fehler">Die Datei konnte nicht gespeichert werden.</div>';
+    }).catch(function (e) {
+      m.innerHTML = '<div class="melden fehler">Fehlgeschlagen: ' + protokollFehlerText(e) + '</div>';
+    });
+  }
+
+  function bindeProtokoll() {
+    if (protokoll.stand === 'neu') { protokollLaden(); return; }
+    var n = el('pkneu');
+    if (n) n.onclick = function () { protokollLaden(); zeichnen(); };
+    var c = el('pkcsv');
+    if (c) c.onclick = protokollCsvLaden;
+  }
+
+  // ==========================================================
+  //  Reiter: Datenpanne und Löschroutine (seit v76, 22.11.2026)
+  //  Ablauf und Elternbrief nach dem Entwurf „Verfahren“ für das
+  //  Treffen mit dem Datenschutzbeauftragten (Lernlagune, Teil A und B).
+  //  Die Haken und die Felder des Elternbriefs werden NICHT gespeichert.
+  //  „Vorfall erfassen“ schreibt einen Eintrag ins Protokoll.
+  // ==========================================================
+  // Was der Datenschutzbeauftragte der Schule noch klärt. Erscheint markiert.
+  // Diese Datei ist öffentlich: kein Schulname, keine Namen, keine Adressen.
+  var DATENSCHUTZ_OFFEN = { stelle: '[zuständige Person der Schule für Datenschutz]', behoerde: '[zuständige Behörde: Stadtverwaltung oder Bildungsministerium]', freigabe: '[Freigabe durch die Schule]', it: '[IT-Abteilung der Schule]', ablage: '[ein verschlüsselter Ort, mit der Schule abzustimmen]' };
+  var haken = {};   // Häkchen der Checklisten, nur bis zum Neuladen der Seite
+
+  function offenPunkt(k) { return '<span class="offen">' + esc(DATENSCHUTZ_OFFEN[k]) + '</span>'; }
+
+  function checkliste(art, schritte) {
+    return '<div class="tabwrap"><table class="tabelle checkliste"><thead><tr><th></th><th>Wann</th><th>Was</th><th>Wer</th></tr></thead><tbody>' +
+      schritte.map(function (s, i) {
+        var id = art + '-' + i;
+        return '<tr><td><input type="checkbox" data-haken="' + id + '" id="hk_' + id + '"' + (haken[id] ? ' checked' : '') +
+          ' aria-label="' + esc('Erledigt: ' + s.wann) + '"></td><td><label for="hk_' + id + '"><b>' + s.wann + '</b></label></td>' +
+          '<td>' + s.was + '</td><td>' + s.wer + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function springKnopf(r, text) { return ' <button class="btn ghost mini" data-springe="' + r + '">' + text + '</button>'; }
+
+  function panneSchritte() {
+    return [
+      { wann: 'Sofort', wer: 'Klassenlehrkraft',
+        was: 'Eingrenzen: betroffene Codes sperren, betroffene Plattformen abschalten. Ist dein Lehrer-Konto betroffen: ' +
+          'Passwort ändern und überall abmelden. Sind die Regeln betroffen: den letzten sicheren Stand der Regeln veröffentlichen.' +
+          '<br>' + springKnopf('kinder', 'Zu den Kindern (Sperren)') + springKnopf('plattformen', 'Zu den Plattformen') },
+      { wann: 'Am selben Tag', wer: 'Klassenlehrkraft',
+        was: 'Die Schule informieren: ' + offenPunkt('stelle') + '. Den Vorfall unten erfassen (was, wann, welche Codes, welche Daten, Maßnahmen).' },
+      { wann: 'Binnen 72 Stunden nach dem Entdecken', wer: offenPunkt('stelle'),
+        was: 'Das MOE-Formular 個人資料侵害事故通報與紀錄表 ausfüllen und an ' + offenPunkt('behoerde') + ' melden. ' +
+          'Wer später meldet, muss den Grund angeben.' },
+      { wann: 'Sobald der Sachverhalt klar ist', wer: 'Klassenlehrkraft, nach ' + offenPunkt('freigabe'),
+        was: 'Die Eltern der betroffenen Kinder benachrichtigen (Vorlage unten): was passiert ist und was getan wurde.' },
+      { wann: 'Danach', wer: 'Klassenlehrkraft',
+        was: 'Die Ursache beheben, die Behebung prüfen, den Vorfall ergänzen (unten noch einmal erfassen, ein Eintrag lässt sich nicht ändern).' },
+      { wann: 'Binnen 1 Monat nach Abschluss', wer: offenPunkt('stelle'),
+        was: 'Ablauf und Ergebnis an ' + offenPunkt('behoerde') + ' berichten.' }
+    ];
+  }
+
+  // Elternbrief: gemeinsame Felder und je Sprache eigene Felder für die freien Texte.
+  var ELTERN_FELDER = [
+    { k: 'vorname', name: 'Vorname des Kindes' }, { k: 'datum', name: 'Datum (entdeckt am)' },
+    { k: 'was_de', name: 'Was ist passiert? (ein Satz, Deutsch)' }, { k: 'was_en', name: 'What happened? (one sentence, English)' },
+    { k: 'daten_de', name: 'Betroffene Daten (Deutsch)' }, { k: 'daten_en', name: 'Affected data (English)' },
+    { k: 'mass_de', name: 'Maßnahmen (Deutsch)' }, { k: 'mass_en', name: 'Measures (English)' },
+    { k: 'tun_de', name: 'Was Eltern tun können (Deutsch, freiwillig)' }, { k: 'tun_en', name: 'What parents can do (English, optional)' },
+    { k: 'kontakt', name: 'Kontakt (z. B. deine dienstliche Adresse)' }, { k: 'name', name: 'Dein Name' }
+  ];
+  function elternTexte(f) {
+    var v = function (k, platz) { var t = String(f[k] == null ? '' : f[k]).trim(); return t || platz; };
+    var satz = function (t) { return /[.!?]$/.test(t) ? t : t + '.'; };
+    var tunDe = String(f.tun_de || '').trim(), tunEn = String(f.tun_en || '').trim();
+    var de = 'Liebe Eltern von ' + v('vorname', '[Vorname]') + ',\n\n' +
+      'am ' + v('datum', '[Datum]') + ' haben wir festgestellt, dass ' + satz(v('was_de', '[was passiert ist, in einem Satz]')) + ' ' +
+      'Betroffen sind folgende Daten Ihres Kindes: ' + satz(v('daten_de', '[z. B. Vorname und Lernstand in Plattform X]')) + '\n\n' +
+      'Wir haben sofort ' + satz(v('mass_de', '[Maßnahmen, z. B. den Zugang gesperrt und einen neuen Code ausgegeben]')) +
+      (tunDe ? ' ' + satz(tunDe) : '') + '\n\n' +
+      'Für Fragen erreichen Sie mich unter ' + satz(v('kontakt', '[Kontakt]')) + '\n\n' +
+      'Mit freundlichen Grüßen\n' + v('name', '[Name]');
+    var en = 'Dear parents of ' + v('vorname', '[first name]') + ',\n\n' +
+      'on ' + v('datum', '[date]') + ' we found that ' + satz(v('was_en', '[what happened, one sentence]')) + ' ' +
+      'The following data of your child is affected: ' + satz(v('daten_en', '[e.g. first name and progress on platform X]')) + '\n\n' +
+      'We immediately ' + satz(v('mass_en', '[measures, e.g. blocked the access and issued a new code]')) +
+      (tunEn ? ' ' + satz(tunEn) : '') + '\n\n' +
+      'If you have questions, please contact me at ' + satz(v('kontakt', '[contact]')) + '\n\n' +
+      'Best regards\n' + v('name', '[name]');
+    return { de: de, en: en };
+  }
+
+  // Codes aus einer Eingabe wie "K7PM-4XRT, abcd1234": je 8 Zeichen aus
+  // dem Aufkleber-Alphabet. Ergebnis { codes, falsch }.
+  function codesAusText(t) {
+    var teile = String(t || '').toUpperCase().split(/[\s,;]+/).map(function (x) { return x.replace(/-/g, ''); })
+      .filter(function (x) { return x.length > 0; });
+    var codes = [], falsch = [];
+    teile.forEach(function (x) {
+      if (/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{8}$/.test(x)) { if (codes.indexOf(x.toLowerCase()) < 0) codes.push(x.toLowerCase()); }
+      else falsch.push(x);
+    });
+    return { codes: codes, falsch: falsch };
+  }
+
+  function tabDatenpanne() {
+    var leer = elternTexte({});
+    return '<h2 class="sec">Datenpanne: Ablauf</h2>' +
+      '<div class="hinweis"><b>Was als Datenpanne zählt:</b> Daten von Kindern werden gestohlen, verändert, beschädigt, ' +
+      'gehen verloren oder werden bekannt. Beispiele: Jemand meldet sich mit dem Code eines anderen Kindes an; eine ' +
+      'Sicherungsdatei ist verloren; dein Lehrer-Konto ist nicht mehr sicher; ein Regelfehler macht Daten für andere ' +
+      'lesbar; ein Aufkleberbogen ist verloren. Grundlage: PDPA Art. 12, Durchführungsbestimmungen Art. 22, MOE-Vorgabe ' +
+      'für Privatschulen Art. 13. <span class="offen">[Eckige Klammern]</span> klärt noch der Datenschutzbeauftragte. ' +
+      'Die Häkchen werden nicht gespeichert.</div>' +
+      '<section class="card">' + checkliste('panne', panneSchritte()) + '</section>' +
+
+      '<h2 class="sec">Vorfall erfassen</h2><section class="card">' +
+      '<div class="hinweis">Schreibt einen Eintrag ins Protokoll (Nachweis, PDPA Art. 12 Abs. 3, MOE Art. 13 und 17). ' +
+      '<b>Keine Namen, nur Codes.</b> Ein Eintrag lässt sich nicht ändern; Ergänzungen als neuen Eintrag erfassen.</div>' +
+      '<div class="formular">' +
+      '<label for="vf_datum">Entdeckt am</label><input type="date" id="vf_datum">' +
+      '<label for="vf_codes">Betroffene Codes (mit Komma oder Leerzeichen getrennt, leer lassen, wenn keine Kinder betroffen sind)</label>' +
+      '<input type="text" id="vf_codes" spellcheck="false" autocomplete="off">' +
+      '<label for="vf_text">Was ist passiert, welche Daten sind betroffen? (höchstens 500 Zeichen)</label>' +
+      '<textarea id="vf_text" maxlength="500"></textarea>' +
+      '<label for="vf_mass">Maßnahmen (höchstens 500 Zeichen)</label><textarea id="vf_mass" maxlength="500"></textarea>' +
+      '</div><div class="knopfreihe"><button class="btn" id="vfspeichern">Vorfall ins Protokoll schreiben</button></div>' +
+      '<div id="vfmeldung"></div></section>' +
+
+      '<h2 class="sec">Elternbrief (Vorlage)</h2><section class="card">' +
+      '<div class="hinweis">Felder ausfüllen, der Text darunter passt sich an. Leere Felder bleiben als [Platzhalter] stehen. ' +
+      'Nichts davon wird gespeichert; beim Wechsel des Reiters ist es weg.</div>' +
+      '<div class="formular zweispaltig">' + ELTERN_FELDER.map(function (f) {
+        return '<div><label for="ev_' + f.k + '">' + esc(f.name) + '</label><input type="text" id="ev_' + f.k + '" data-ev="' + f.k + '" autocomplete="off"></div>';
+      }).join('') + '</div>' +
+      '<label for="ev_de"><b>Deutsch</b></label><textarea id="ev_de" class="brief" readonly>' + esc(leer.de) + '</textarea>' +
+      '<div class="knopfreihe"><button class="btn ghost" data-kopiere="ev_de">Deutschen Text kopieren</button></div>' +
+      '<label for="ev_en"><b>English</b></label><textarea id="ev_en" class="brief" readonly>' + esc(leer.en) + '</textarea>' +
+      '<div class="knopfreihe"><button class="btn ghost" data-kopiere="ev_en">English text kopieren</button></div>' +
+      '<div id="evmeldung" aria-live="polite"></div></section>';
+  }
+
+  function loeschSchritte() {
+    return [
+      { wann: '1.', wer: 'Klassenlehrkraft', was: 'Liste der Kinder, die die Klasse oder die Schule verlassen.' },
+      { wann: '2.', wer: 'Klassenlehrkraft', was: 'Für jedes Kind „Löschen“ (oder „Lange inaktive Kinder löschen …“): ' +
+        'Vorname, Code-Eintrag, Perlentaucher, Bilder und die Stände aller anderen Plattformen.' + springKnopf('kinder', 'Zu den Kindern') },
+      { wann: '3.', wer: 'Klassenlehrkraft', was: 'Firebase-Konsole → Authentication: das Anmeldekonto jedes gelöschten Codes löschen ' +
+        '(geht im kostenlosen Tarif nicht automatisch) und das notieren.' },
+      { wann: '4.', wer: 'Klassenlehrkraft', was: 'Sicherungsdateien löschen, in denen diese Kinder stehen (siehe unten).' },
+      { wann: '5.', wer: offenPunkt('it'), was: 'Die iPad-Benutzerkonten der Kinder zurücksetzen lassen, damit Kopien und eigene Texte auf den Geräten weg sind.' },
+      { wann: '6.', wer: 'automatisch', was: 'Jede Löschung steht im Protokoll (Datum, Code, Anzahl). Die CSV herunterladen und ablegen; ' +
+        'die Einträge bleiben fünf Jahre.' + springKnopf('protokoll', 'Zum Protokoll') },
+      { wann: '7.', wer: 'Klassenlehrkraft', was: 'Prüfen: Werden die Plattformen noch genutzt und gebraucht? Den Eintrag im Verarbeitungsverzeichnis anpassen.' }
+    ];
+  }
+
+  function tabLoeschroutine() {
+    return '<h2 class="sec">Löschroutine (jeden Juli, nach dem letzten Schultag)</h2>' +
+      '<div class="hinweis">Grundlage: PDPA Art. 11 Abs. 3 (löschen, wenn der Zweck endet), MOE-Vorgabe Art. 6, 17 und 19 ' +
+      '(Nachweise, Löschnachweise fünf Jahre). Verlangen Eltern die Löschung, gelten dieselben Schritte sofort für ihr Kind; ' +
+      'eine gewünschte Auskunft („Auskunft“ in der Kinderliste) geht binnen 15 Tagen raus (PDPA Art. 13). ' +
+      'Die Häkchen werden nicht gespeichert.</div>' +
+      '<section class="card">' + checkliste('juli', loeschSchritte()) + '</section>' +
+      '<h2 class="sec">Sicherungen</h2><section class="card"><div class="tabwrap"><table class="tabelle"><tbody>' +
+      '<tr><td><b>Was</b></td><td>Verwaltung → Sicherung lädt die ganze Datenbank als eine Datei. Darin stehen alle Kinderdaten.</td></tr>' +
+      '<tr><td><b>Wann</b></td><td>Vor jeder Änderung der Datenbankregeln und am Ende jedes Halbjahres.</td></tr>' +
+      '<tr><td><b>Wo</b></td><td>Nur ' + offenPunkt('ablage') + '. Nie auf USB-Sticks, nie per E-Mail.</td></tr>' +
+      '<tr><td><b>Wie lange</b></td><td>Die letzten drei Sicherungen behalten, ältere löschen. Bei der Löschroutine alle Sicherungen löschen, die älter sind.</td></tr>' +
+      '<tr><td><b>Probe</b></td><td>Einmal im Jahr eine Sicherung probeweise zurückspielen und das Ergebnis notieren.</td></tr>' +
+      '<tr><td><b>Nachweis</b></td><td>Herunterladen und Zurückspielen stehen automatisch im Protokoll. Das Löschen einer Sicherungsdatei notierst du selbst.</td></tr>' +
+      '</tbody></table></div></section>';
+  }
+
+  function bindeHaken() {
+    document.querySelectorAll('[data-haken]').forEach(function (h) {
+      h.onchange = function () { haken[h.getAttribute('data-haken')] = h.checked; };
+    });
+    document.querySelectorAll('[data-springe]').forEach(function (b) {
+      b.onclick = function () { reiterWaehlen(b.getAttribute('data-springe')); zeichnen(); };
+    });
+  }
+
+  function vorfallSpeichern() {
+    var m = el('vfmeldung'), k = el('vfspeichern');
+    var c = codesAusText(el('vf_codes').value);
+    var text = el('vf_text').value.trim(), mass = el('vf_mass').value.trim(), datum = el('vf_datum').value;
+    if (c.falsch.length) { m.innerHTML = '<div class="melden fehler">Kein gültiger Code: ' + esc(c.falsch.join(', ')) + '. Es wurde nichts gespeichert.</div>'; return; }
+    if (!text) { m.innerHTML = '<div class="melden fehler">Bitte kurz beschreiben, was passiert ist.</div>'; return; }
+    if (c.codes.length > 60) { m.innerHTML = '<div class="melden fehler">Höchstens 60 Codes je Eintrag.</div>'; return; }
+    k.disabled = true;
+    m.innerHTML = '<div class="melden">Wird gespeichert …</div>';
+    protokolliere({ aktion: 'vorfall', codes: c.codes, anzahl: c.codes.length, datum: datum, text: text, massnahmen: mass })
+      .then(function (ok) {
+        if (ok) { melde('Vorfall ins Protokoll geschrieben (' + c.codes.length + (c.codes.length === 1 ? ' Code' : ' Codes') + ').'); zeichnen(); return; }
+        k.disabled = false;
+        m.innerHTML = '<div class="melden fehler">Nicht gespeichert. Sind die Regeln mit dem Block „protokoll“ veröffentlicht? ' +
+          'Deine Eingaben stehen noch da.</div>';
+      });
+  }
+
+  function bindeDatenpanne() {
+    bindeHaken();
+    el('vfspeichern').onclick = vorfallSpeichern;
+    var neuSchreiben = function () {
+      var f = {};
+      document.querySelectorAll('[data-ev]').forEach(function (i) { f[i.getAttribute('data-ev')] = i.value; });
+      var t = elternTexte(f);
+      el('ev_de').value = t.de; el('ev_en').value = t.en;
+    };
+    document.querySelectorAll('[data-ev]').forEach(function (i) { i.oninput = neuSchreiben; });
+    document.querySelectorAll('[data-kopiere]').forEach(function (b) {
+      b.onclick = function () {
+        var feld = el(b.getAttribute('data-kopiere')), m = el('evmeldung');
+        var fertig = function () { m.innerHTML = '<div class="melden ok">Kopiert.</div>'; };
+        var notweg = function () {
+          try { feld.focus(); feld.select(); document.execCommand('copy'); fertig(); }
+          catch (e) { m.innerHTML = '<div class="melden fehler">Kopieren ging nicht. Text markieren und von Hand kopieren.</div>'; }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(feld.value).then(fertig, notweg);
+        else notweg();
+      };
+    });
+  }
+
+  function bindeLoeschroutine() { bindeHaken(); }
+
+  // ==========================================================
   //  Reiter: Sicherung
   //  Firestore legt im kostenlosen Tarif keine Sicherungen an.
   //  Hier holst du dir alles als eine Datei und kannst sie
@@ -1986,8 +2380,10 @@
   // sie im Lehrerbereich der Riff-Akten.
   // oeffentlich ist das Dokument mit den Plattform-Freigaben (Reiter Plattformen),
   // keine Kinderdaten.
+  // protokoll (seit v76) wird nur mitgesichert. Zurückspielen lässt es aus:
+  // Ein Eintrag braucht die Serverzeit und lässt sich nicht überschreiben.
   // Ältere Sicherungen ohne diese Bereiche bleiben einlesbar.
-  var SAMMLUNGEN = ['kinder', 'lernwoerter', 'quizfragen', 'einstellungen', 'klassenwochen', 'fortschritt', 'bilder', 'zs_stand', 'fp_stand', 'ra_stand', 'ra_faelle', 'ra_loesungen', 'sw_stand', 'kr_stand', 'cb_stand', 'lu_stand', 'kw_stand', 'wg_stand', 'ze_stand', 'sa_stand', 'an_stand', 'oeffentlich'];
+  var SAMMLUNGEN = ['kinder', 'lernwoerter', 'quizfragen', 'einstellungen', 'klassenwochen', 'fortschritt', 'bilder', 'zs_stand', 'fp_stand', 'ra_stand', 'ra_faelle', 'ra_loesungen', 'sw_stand', 'kr_stand', 'cb_stand', 'lu_stand', 'kw_stand', 'wg_stand', 'ze_stand', 'sa_stand', 'an_stand', 'oeffentlich', 'protokoll'];
   var sicherungInhalt = null;      // eingelesene Datei, noch nicht geschrieben
 
   function tabSicherung() {
@@ -1997,7 +2393,7 @@
     if (stand) {
       var zeilen = SAMMLUNGEN.map(function (c) {
         var n = (stand.daten && stand.daten[c] ? Object.keys(stand.daten[c]).length : 0);
-        return '<tr><td>' + c + '</td><td class="num">' + n + '</td></tr>';
+        return '<tr><td>' + c + (c === 'protokoll' ? ' (wird nicht zurückgespielt)' : '') + '</td><td class="num">' + n + '</td></tr>';
       }).join('');
       pruefung = '<h2 class="sec">Gelesene Datei</h2><section class="card">' +
         '<div class="hinweis">Gesichert am <b>' + esc(stand.erstellt || 'unbekannt') + '</b>' +
@@ -2042,9 +2438,9 @@
           snap.forEach(function (d) { raus[d.id] = d.data(); });
           return [c, raus];
         });
-        // Die Plattform-Freigaben dürfen die Sicherung nie verhindern
-        // (z. B. solange die Regel dafür fehlt). Dann fehlt nur dieser Bereich.
-        return c === 'oeffentlich' ? holen.catch(function () { return [c, null]; }) : holen;
+        // Die Plattform-Freigaben und das Protokoll dürfen die Sicherung nie
+        // verhindern (z. B. solange die Regel dafür fehlt). Dann fehlt nur dieser Bereich.
+        return c === 'oeffentlich' || c === 'protokoll' ? holen.catch(function () { return [c, null]; }) : holen;
       });
     return Promise.all(aufgaben).then(function (teile) {
       var daten = {};
@@ -2071,9 +2467,12 @@
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
       var anzahl = SAMMLUNGEN.reduce(function (s, c) {
         return s + (daten[c] ? Object.keys(daten[c]).length : 0); }, 0);
-      m.innerHTML = '<div class="melden ok">Sicherung heruntergeladen: ' + anzahl +
-        ' Datensätze, ' + Math.round(text.length / 1024) + ' KB.' +
-        (daten.oeffentlich ? '' : ' Die Plattform-Freigaben fehlen darin (nicht lesbar).') + '</div>';
+      return protokolliere({ aktion: 'sicherung_herunterladen', anzahl: anzahl }).then(function (ok) {
+        m.innerHTML = '<div class="melden ' + (ok ? 'ok' : 'warn') + '">Sicherung heruntergeladen: ' + anzahl +
+          ' Datensätze, ' + Math.round(text.length / 1024) + ' KB.' +
+          (daten.oeffentlich ? '' : ' Die Plattform-Freigaben fehlen darin (nicht lesbar).') +
+          (daten.protokoll ? '' : ' Das Protokoll fehlt darin (nicht lesbar).') + protokollWarnung(ok) + '</div>';
+      });
     }).catch(function (e) {
       m.innerHTML = '<div class="melden fehler">Fehlgeschlagen: ' + esc(e.message) + '</div>';
     });
@@ -2145,6 +2544,7 @@
     var m = el('einspielmeldung');
     var alles = [];
     SAMMLUNGEN.forEach(function (c) {
+      if (c === 'protokoll') return;
       var teil = sicherungInhalt.daten[c] || {};
       Object.keys(teil).forEach(function (id) { alles.push({ c: c, id: id, daten: teil[id] }); });
     });
@@ -2152,10 +2552,12 @@
     m.innerHTML = '<div class="melden">Wird zurückgespielt …</div>';
     inPaketenSchreiben(alles, 0, m).then(function (n) {
       sicherungInhalt = null;
-      melde(n + ' Datensätze zurückgespielt.');
       bilderVon = {};
       freigabe.stand = 'neu';
-      laden();
+      return protokolliere({ aktion: 'sicherung_zurueckgespielt', anzahl: n }).then(function (ok) {
+        meldeMitProtokoll(n + ' Datensätze zurückgespielt.', ok);
+        laden();
+      });
     }).catch(function (e) {
       m.innerHTML = '<div class="melden fehler">Abgebrochen nach einem Fehler: ' + esc(e.message) +
         '<br>Es kann sein, dass ein Teil schon geschrieben wurde. Spiel die Datei noch einmal ein.</div>';
@@ -2197,7 +2599,8 @@
         if (!confirm('Zugang von ' + k.vorname + ' sperren?\n\nDer Aufkleber funktioniert danach nicht mehr. ' +
           'Der Spielstand bleibt gespeichert und kommt zurück, wenn du denselben Code erneut freischaltest.')) return;
         db.collection('kinder').doc(id).delete()
-          .then(function () { melde('Zugang von ' + esc(k.vorname) + ' gesperrt.'); laden(); })
+          .then(function () { return protokolliere({ aktion: 'kind_sperren', codes: [id], anzahl: 1 }); })
+          .then(function (ok) { meldeMitProtokoll('Zugang von ' + esc(k.vorname) + ' gesperrt.', ok); laden(); })
           .catch(function (e) { alert('Fehler: ' + e.message); });
       };
     });
@@ -2224,7 +2627,8 @@
       db.collection('kinder').doc(id).get(),
       db.collection('fortschritt').doc(id).get(),
       db.collection('bilder').where('code', '==', id).get()
-    ].concat(PLATTFORMEN.map(function (pf) { return db.collection(pf.sammlung).doc(id).get(); })))
+    ].concat(PLATTFORMEN.map(function (pf) { return db.collection(pf.sammlung).doc(id).get(); }))
+     .concat([db.collection('protokoll').where('codes', 'array-contains', id).get().catch(function () { return null; })]))
     .then(function (r) {
       var bilder = [];
       r[2].forEach(function (d) { bilder.push(Object.assign({ _id: d.id }, d.data())); });
@@ -2241,13 +2645,30 @@
         bilder: bilder
       };
       PLATTFORMEN.forEach(function (pf, i) { daten[pf.schluessel] = r[3 + i].exists ? r[3 + i].data() : null; });
+      // Einträge im Protokoll mit diesem Code (null, wenn das Protokoll nicht lesbar war).
+      var pr = r[3 + PLATTFORMEN.length];
+      daten.protokoll = null;
+      if (pr) {
+        daten.protokoll = [];
+        pr.forEach(function (d) {
+          var e = d.data(), ms = zeitMs(e.zeit);
+          daten.protokoll.push(Object.assign({}, e, { zeit: ms === null ? null : new Date(ms).toISOString() }));
+        });
+      }
+      var anzahl = (daten.kind ? 1 : 0) + (daten.fortschritt ? 1 : 0) + bilder.length +
+        PLATTFORMEN.filter(function (pf) { return daten[pf.schluessel]; }).length;
       alsDateiSichern('auskunft-' + k.vorname.toLowerCase().replace(/[^a-z0-9]/g, '') + '-' +
         heuteFuerDateiname() + '.json', JSON.stringify(daten, null, 2));
-      melde('Auskunft für ' + esc(k.vorname) + ' heruntergeladen: ' +
+      var text = 'Auskunft für ' + esc(k.vorname) + ' heruntergeladen: ' +
         (daten.fortschritt ? 'Fortschritt' : 'kein Fortschritt') + ', ' + bilder.length + ' Bilder, ' +
         PLATTFORMEN.map(function (pf) {
           return (daten[pf.schluessel] ? '' : 'kein ') + pf.name + '-Stand';
-        }).join(', ') + '.');
+        }).join(', ') + '.';
+      melde(text);
+      return protokolliere({ aktion: 'auskunft', codes: [id], anzahl: anzahl }).then(function (ok) {
+        meldeMitProtokoll(text, ok);
+        zeichnen();
+      });
     }).catch(function (e) { melde('Fehler: ' + esc(e.message), 'fehler'); });
   }
 
@@ -2257,10 +2678,18 @@
   // Der Firebase-Anmeldezugang des Kindes bleibt bestehen – den kann nur
   // die Firebase-Konsole entfernen. Er enthält aber nichts außer dem
   // Code; ohne Eintrag in "kinder" kommt er an keine Daten mehr.
+  // Ergebnis { bilder, dokumente }: dokumente zählt alles, was es vorher
+  // gab (Kind, Fortschritt, Stände, Bilder), für das Protokoll.
   function kindLoeschen(id) {
     var k = kinder.filter(function (x) { return x.id === id; })[0];
-    if (!k) return Promise.resolve();
-    return db.collection('bilder').where('code', '==', id).get()
+    if (!k) return Promise.resolve({ bilder: 0, dokumente: 0 });
+    var vorher = 0;
+    return Promise.all([db.collection('kinder').doc(id).get(), db.collection('fortschritt').doc(id).get()]
+      .concat(PLATTFORMEN.map(function (pf) { return db.collection(pf.sammlung).doc(id).get(); })))
+      .then(function (r) {
+        vorher = r.filter(function (d) { return d.exists; }).length;
+        return db.collection('bilder').where('code', '==', id).get();
+      })
       .then(function (snap) {
         // Firestore nimmt höchstens 500 Vorgänge je Paket. Die Bilder
         // gehen deshalb in Häppchen zu 400 weg (wie in listeLeeren),
@@ -2285,7 +2714,7 @@
           PLATTFORMEN.forEach(function (pf) { paket.delete(db.collection(pf.sammlung).doc(id)); });
           paket.delete(db.collection('kinder').doc(id));
           return paket.commit();
-        }).then(function () { return refs.length; });
+        }).then(function () { return { bilder: refs.length, dokumente: vorher + refs.length }; });
       });
   }
 
@@ -2299,7 +2728,14 @@
     if (!confirm('Wirklich sicher? ' + k.vorname + ' wird vollständig gelöscht.')) return;
     melde('Wird gelöscht …');
     kindLoeschen(id)
-      .then(function (n) { melde(esc(k.vorname) + ' gelöscht: Fortschritt, Stände in ' + plattformNamen() + ' und ' + n + ' Bilder entfernt.'); laden(); })
+      .then(function (n) {
+        return protokolliere({ aktion: 'kind_loeschen', codes: [id], anzahl: n.dokumente,
+          plattformen: ['perlentaucher'].concat(PLATTFORMEN.map(function (pf) { return pf.schluessel; })) })
+          .then(function (ok) {
+            meldeMitProtokoll(esc(k.vorname) + ' gelöscht: Fortschritt, Stände in ' + plattformNamen() + ' und ' + n.bilder + ' Bilder entfernt.', ok);
+            laden();
+          });
+      })
       .catch(function (e) { melde('Fehler: ' + esc(e.message), 'fehler'); });
   }
 
@@ -2332,9 +2768,16 @@
     melde('Wird zurückgesetzt …');
     standLoeschen(pf.sammlung, id)
       .then(function (gab) {
-        melde(gab ? pf.name + ' von ' + esc(k.vorname) + ' zurückgesetzt. Der Perlentaucher ist unverändert.'
-                  : esc(k.vorname) + ' hat in der Plattform ' + pf.name + ' keinen Stand in der Datenbank, es wurde nichts gelöscht.');
-        zeichnen();
+        if (!gab) {
+          melde(esc(k.vorname) + ' hat in der Plattform ' + pf.name + ' keinen Stand in der Datenbank, es wurde nichts gelöscht.');
+          zeichnen();
+          return;
+        }
+        return protokolliere({ aktion: 'plattform_zuruecksetzen', codes: [id], plattformen: [pf.schluessel], anzahl: 1 })
+          .then(function (ok) {
+            meldeMitProtokoll(pf.name + ' von ' + esc(k.vorname) + ' zurückgesetzt. Der Perlentaucher ist unverändert.', ok);
+            zeichnen();
+          });
       })
       .catch(function (e) { melde('Fehler: ' + esc(e.message), 'fehler'); zeichnen(); });
   }
@@ -2398,15 +2841,24 @@
       if (!confirm('Wirklich sicher? ' + liste.length + ' Kinder werden vollständig gelöscht.')) { melde('Abgebrochen. Es wurde nichts gelöscht.'); return; }
 
       melde(liste.length + ' Kinder werden gelöscht …');
-      var kette = Promise.resolve(0);
+      var kette = Promise.resolve({ bilder: 0, ohneEintrag: 0 });
+      var alle = ['perlentaucher'].concat(PLATTFORMEN.map(function (pf) { return pf.schluessel; }));
       liste.forEach(function (x) {
         kette = kette.then(function (summe) {
-          return kindLoeschen(x.kind.id).then(function (n) { return summe + n; });
+          return kindLoeschen(x.kind.id).then(function (n) {
+            summe.bilder += n.bilder;
+            return protokolliere({ aktion: 'inaktiv_loeschen', codes: [x.kind.id], anzahl: n.dokumente, plattformen: alle })
+              .then(function (ok) { if (!ok) summe.ohneEintrag++; return summe; });
+          });
         });
       });
-      return kette.then(function (bilder) {
-        melde(liste.length + ' Kinder gelöscht, dabei ' + bilder + ' Bilder entfernt. ' +
-          'Auch die Stände in ' + plattformNamen() + ' sind gelöscht.'); laden();
+      return kette.then(function (s) {
+        var text = liste.length + ' Kinder gelöscht, dabei ' + s.bilder + ' Bilder entfernt. ' +
+          'Auch die Stände in ' + plattformNamen() + ' sind gelöscht.';
+        if (s.ohneEintrag) melde(text + ' <b>Achtung: Für ' + s.ohneEintrag + ' Kinder fehlt der Eintrag im Protokoll.</b> ' +
+          'Bitte Datum und Codes von Hand notieren.', 'warn');
+        else melde(text);
+        laden();
       });
     }).catch(function (e) {
       melde('Fehler: ' + esc(e.message) + ' Bitte in der Kinderliste prüfen, ob schon Kinder gelöscht wurden.', 'fehler');
@@ -2506,10 +2958,14 @@
     }
     p.then(function () { return db.collection('fortschritt').doc(id).set(neu); })
      .then(function () {
+       return protokolliere({ aktion: 'perlentaucher_zuruecksetzen', codes: [id], anzahl: 1,
+         plattformen: ['perlentaucher:' + (alles ? 'alles' : 'perlen')] });
+     })
+     .then(function (ok) {
        var k = kinder.filter(function (x) { return x.id === id; })[0];
-       melde(esc(k.vorname) + ' zurückgesetzt' + (woche > 0 ? ', ' + woche + ' Perlen vom Klassenziel abgezogen.' : '.') +
+       meldeMitProtokoll(esc(k.vorname) + ' zurückgesetzt' + (woche > 0 ? ', ' + woche + ' Perlen vom Klassenziel abgezogen.' : '.') +
              ' Das Gerät des Kindes übernimmt es, sobald die App dort geöffnet wird oder speichert – ' +
-             'solange steht in der Tabelle „Gerät noch nicht".');
+             'solange steht in der Tabelle „Gerät noch nicht".', ok);
        el('resetfeld').innerHTML = '';
        laden();
      })
@@ -2549,7 +3005,15 @@
     gut.forEach(function (k) {
       batch.set(db.collection('kinder').doc(k.id), { vorname: k.vorname, angelegt: Date.now() }, { merge: true });
     });
-    batch.commit().then(function () { melde(gut.length + ' Kinder freigeschaltet.'); laden(); })
+    batch.commit()
+      .then(function () {
+        return protokolliere({ aktion: 'kinder_freigeschaltet', codes: gut.map(function (k) { return k.id; }), anzahl: gut.length });
+      })
+      .then(function (ok) {
+        meldeMitProtokoll(gut.length + ' Kinder freigeschaltet.' +
+          (gut.length > 60 ? ' Im Protokoll stehen nur die ersten 60 Codes.' : ''), ok);
+        laden();
+      })
       .catch(function (e) { erg.innerHTML = '<div class="melden fehler">Speichern fehlgeschlagen: ' + esc(e.message) + '</div>'; });
   }
 })();

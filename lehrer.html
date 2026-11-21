@@ -18,7 +18,7 @@
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="img/favicon-64.png">
 <title>Perlentaucher – Lehrerbereich</title>
-<link rel="stylesheet" href="css/style.css?v=75">
+<link rel="stylesheet" href="css/style.css?v=76">
 <style>
   body { -webkit-user-select: text; user-select: text; }
   /* Die Kinder-App begrenzt #app auf 920px. Der Lehrerbereich
@@ -80,6 +80,20 @@
   .melden { border-radius: 14px; padding: 12px 16px; font-weight: 700; margin-top: 12px; }
   .melden.ok { background: var(--good-bg); color: var(--good-d); }
   .melden.fehler { background: var(--bad-bg); color: var(--bad-d); }
+  /* Aktion geklappt, aber der Protokolleintrag fehlt (seit v76) */
+  .melden.warn { background: #FFF1C9; color: #5E4200; border: 2px solid #E0B341; }
+  /* Reiter Datenpanne und Löschroutine: offene Punkte, Formulare, Brieftext */
+  .offen { font-weight: 800; color: #7A2E00; background: #FFE3C2; border-radius: 6px; padding: 0 4px; }
+  .formular { display: flex; flex-direction: column; gap: 6px; }
+  .formular label { font-weight: 700; margin-top: 8px; }
+  .formular textarea { min-height: 90px; font-family: inherit; font-size: 16px; }
+  .formular.zweispaltig { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 16px; margin-bottom: 16px; }
+  .formular.zweispaltig > div { display: flex; flex-direction: column; gap: 4px; }
+  .formular input[type=text], .formular input[type=date] { width: 100%; }
+  input[type=date] { border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 16px; max-width: 100%; }
+  textarea.brief { min-height: 260px; font-family: inherit; font-size: 15px; line-height: 1.45; margin-top: 6px; }
+  .checkliste td:first-child { width: 44px; }
+  .checkliste input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--brand); }
   .zahl { font-size: 32px; font-weight: 900; }
   .geschafft { color: #1C6B3A; font-weight: 800; }
   tr.laufend > td { background: #EAF7FC; }
@@ -163,14 +177,14 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" integrity="sha384-ZaR6mWzmJtrRibZ1Vm7SoHFr8OXjyAuGAXalGDKqbxFT18oi/z+oZLIRFkpeNor1" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" integrity="sha384-I1LYojsZ5RM1cOda44Z2h42Qa6YfsQ1XkXxREnhp4ueYBR/4d1pG1K+NZM537Vsj" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" integrity="sha384-Ke0FJhH7LyRqDxZ0wt+/OXV38yfQVu7g9VPEEGjYmB4RVOY/ta04uecRhsMwT7V3" crossorigin="anonymous"></script>
-<script src="js/config.js?v=75"></script>
-<script src="js/words.js?v=75"></script>
-<script src="js/bilder.js?v=75"></script>
-<script src="js/quiz.js?v=75"></script>
-<script src="js/mascot.js?v=75"></script>
-<script src="js/malen.js?v=75"></script>
-<script src="js/merge.js?v=75"></script>
-<script src="js/cloud.js?v=75"></script>
-<script src="js/lehrer.js?v=75"></script>
+<script src="js/config.js?v=76"></script>
+<script src="js/words.js?v=76"></script>
+<script src="js/bilder.js?v=76"></script>
+<script src="js/quiz.js?v=76"></script>
+<script src="js/mascot.js?v=76"></script>
+<script src="js/malen.js?v=76"></script>
+<script src="js/merge.js?v=76"></script>
+<script src="js/cloud.js?v=76"></script>
+<script src="js/lehrer.js?v=76"></script>
 </body>
 </html>
