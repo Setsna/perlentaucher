@@ -176,7 +176,22 @@ window.WA = window.WA || {};
     ['liegen', null, 'lie-gen', 'Verb', 'verb', null, 'flach auf etwas sein, zum Beispiel im Bett', 'Die Plätzchen liegen auf dem Backblech.'],
     ['bemehlen', null, 'be-meh-len', 'Verb', 'verb', null, 'etwas mit Mehl bestreuen, damit der Teig nicht festklebt', 'Bevor wir den Teig ausrollen, müssen wir den Tisch bemehlen.'],
     ['ausstechen', null, 'aus-ste-chen', 'Verb', 'verb', null, 'mit einer Form Stücke aus einem flachen Teig herausdrücken', 'Mit den Förmchen können wir Sterne ausstechen.'],
-    ['zunächst', null, 'zu-nächst', 'anderes', 'wort', null, '', 'Wir waschen zunächst unsere Hände.']
+    ['zunächst', null, 'zu-nächst', 'anderes', 'wort', null, '', 'Wir waschen zunächst unsere Hände.'],
+    // Lernwörter der Woche vom 26.11.2026
+    ['verfügen', null, 'ver-fü-gen', 'Verb', 'verb', null, 'etwas haben und selbst bestimmen dürfen, was damit passiert', 'Die Kinder dürfen über ihr Taschengeld selbst verfügen.'],
+    ['Kralle', 'die', 'Kral-le', 'Nomen', 'koerper', null, 'ein spitzer, gebogener Nagel an der Pfote oder am Fuß mancher Tiere', 'Die Katze hat sich mit einer Kralle im Pullover verhakt.'],
+    ['Schwimmhaut', 'die', 'Schwimm-haut', 'Nomen', 'koerper', null, 'die dünne Haut zwischen den Zehen von Enten und Fröschen', 'Zwischen den Zehen der Ente spannt sich eine Schwimmhaut.'],
+    ['Ufer', 'das', 'U-fer', 'Nomen', 'ort', null, 'der Rand von einem See oder Fluss, wo das Land beginnt', 'Wir sitzen am Ufer und schauen auf den See.', 'Ufer'],
+    ['Böschung', 'die', 'Bö-schung', 'Nomen', 'ort', null, 'ein schräger Hang, zum Beispiel neben einer Straße oder einem Bach', 'Der Ball rollt die Böschung hinunter.'],
+    ['zerzaust', null, 'zer-zaust', 'Adjektiv', 'adjektiv', null, 'ganz durcheinander und unordentlich, zum Beispiel bei Haaren', 'Nach dem Sturm sind meine Haare zerzaust.'],
+    ['eifersüchtig', null, 'ei-fer-süch-tig', 'Adjektiv', 'gefuehl', null, 'traurig oder wütend, weil man fürchtet, dass jemand einen anderen lieber mag', 'Mein Bruder ist eifersüchtig auf das neue Baby.'],
+    ['zittern', null, 'zit-tern', 'Verb', 'verb', null, 'sich ganz schnell und ein bisschen hin und her bewegen, weil man friert oder Angst hat', 'Im kalten Wasser fange ich an zu zittern.'],
+    ['Hubschrauber', 'der', 'Hub-schrau-ber', 'Nomen', 'technik', '🚁', 'ein Fluggerät mit großen Propellern auf dem Dach, das gerade nach oben starten kann', 'Ein Hubschrauber landet auf dem Dach des Krankenhauses.'],
+    ['kriechen', null, 'krie-chen', 'Verb', 'verb', null, 'sich ganz nah am Boden langsam vorwärts bewegen', 'Das Baby kann schon über den Teppich kriechen.'],
+    ['keuchen', null, 'keu-chen', 'Verb', 'verb', null, 'laut und schwer atmen, weil man sich sehr angestrengt hat', 'Nach dem Wettlauf keuchen alle Kinder.'],
+    ['schweigen', null, 'schwei-gen', 'Verb', 'verb', null, 'nichts sagen und ganz still sein', 'Während der Klassenarbeit schweigen alle.'],
+    ['Fratze', 'die', 'Frat-ze', 'Nomen', 'koerper', null, 'ein hässlich verzogenes, unheimliches Gesicht', 'An Halloween schnitzen wir eine Fratze in den Kürbis.'],
+    ['schubsen', null, 'schub-sen', 'Verb', 'verb', null, 'jemanden mit den Händen kurz wegstoßen', 'In der Schlange darf man niemanden schubsen.']
   ];
 
   WA.words = rows.map(function (r) {
