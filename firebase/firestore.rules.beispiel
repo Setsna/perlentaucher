@@ -705,11 +705,13 @@ service cloud.firestore {
                'mitte:leicht', 'mitte:mittel', 'mitte:knifflig'];
     }
     // Fehlt der Schluessel, gilt er als erfuellt (Standardwert liegt im Bereich).
-    function wgStempelOk(m, k) {
-      return m.get(k, 1) is int && m.get(k, 1) >= 1;
-    }
-    function wgRundenOk(m, k) {
-      return m.get(k, 0) is int && m.get(k, 0) >= 0 && m.get(k, 0) <= 100000;
+    // Ein Aufruf je Schluessel prueft Stempel und Runden zusammen. Firebase wertet je Anfrage
+    // hoechstens 1000 Ausdruecke aus; mit 42 Einzelaufrufen und "is int" war das Limit erreicht
+    // (Emulator 26.11.2026). Ohne "is int": Text oder Map scheitern trotzdem am Vergleich.
+    function wgOk(d, k) {
+      let s = d.stempel.get(k, 1);
+      let r = d.runden.get(k, 0);
+      return s >= 1 && r >= 0 && r <= 100000;
     }
     function wgStandGueltig(d) {
       return d.keys().hasOnly(['stempel', 'runden', 'angelegt', 'geaendert'])
@@ -718,48 +720,27 @@ service cloud.firestore {
         && d.geaendert is int && d.geaendert >= 0
         && d.stempel is map && d.stempel.keys().hasOnly(wgSchluessel())
         && d.runden is map && d.runden.keys().hasOnly(wgSchluessel())
-        && wgStempelOk(d.stempel, 'wer:leicht')
-        && wgStempelOk(d.stempel, 'wer:mittel')
-        && wgStempelOk(d.stempel, 'wer:knifflig')
-        && wgStempelOk(d.stempel, 'vorne:leicht')
-        && wgStempelOk(d.stempel, 'vorne:mittel')
-        && wgStempelOk(d.stempel, 'vorne:knifflig')
-        && wgStempelOk(d.stempel, 'hinten:leicht')
-        && wgStempelOk(d.stempel, 'hinten:mittel')
-        && wgStempelOk(d.stempel, 'hinten:knifflig')
-        && wgStempelOk(d.stempel, 'gespraech:leicht')
-        && wgStempelOk(d.stempel, 'gespraech:mittel')
-        && wgStempelOk(d.stempel, 'gespraech:knifflig')
-        && wgStempelOk(d.stempel, 'verben:leicht')
-        && wgStempelOk(d.stempel, 'verben:mittel')
-        && wgStempelOk(d.stempel, 'verben:knifflig')
-        && wgStempelOk(d.stempel, 'stimmt:leicht')
-        && wgStempelOk(d.stempel, 'stimmt:mittel')
-        && wgStempelOk(d.stempel, 'stimmt:knifflig')
-        && wgStempelOk(d.stempel, 'mitte:leicht')
-        && wgStempelOk(d.stempel, 'mitte:mittel')
-        && wgStempelOk(d.stempel, 'mitte:knifflig')
-        && wgRundenOk(d.runden, 'wer:leicht')
-        && wgRundenOk(d.runden, 'wer:mittel')
-        && wgRundenOk(d.runden, 'wer:knifflig')
-        && wgRundenOk(d.runden, 'vorne:leicht')
-        && wgRundenOk(d.runden, 'vorne:mittel')
-        && wgRundenOk(d.runden, 'vorne:knifflig')
-        && wgRundenOk(d.runden, 'hinten:leicht')
-        && wgRundenOk(d.runden, 'hinten:mittel')
-        && wgRundenOk(d.runden, 'hinten:knifflig')
-        && wgRundenOk(d.runden, 'gespraech:leicht')
-        && wgRundenOk(d.runden, 'gespraech:mittel')
-        && wgRundenOk(d.runden, 'gespraech:knifflig')
-        && wgRundenOk(d.runden, 'verben:leicht')
-        && wgRundenOk(d.runden, 'verben:mittel')
-        && wgRundenOk(d.runden, 'verben:knifflig')
-        && wgRundenOk(d.runden, 'stimmt:leicht')
-        && wgRundenOk(d.runden, 'stimmt:mittel')
-        && wgRundenOk(d.runden, 'stimmt:knifflig')
-        && wgRundenOk(d.runden, 'mitte:leicht')
-        && wgRundenOk(d.runden, 'mitte:mittel')
-        && wgRundenOk(d.runden, 'mitte:knifflig');
+        && wgOk(d, 'wer:leicht')
+        && wgOk(d, 'wer:mittel')
+        && wgOk(d, 'wer:knifflig')
+        && wgOk(d, 'vorne:leicht')
+        && wgOk(d, 'vorne:mittel')
+        && wgOk(d, 'vorne:knifflig')
+        && wgOk(d, 'hinten:leicht')
+        && wgOk(d, 'hinten:mittel')
+        && wgOk(d, 'hinten:knifflig')
+        && wgOk(d, 'gespraech:leicht')
+        && wgOk(d, 'gespraech:mittel')
+        && wgOk(d, 'gespraech:knifflig')
+        && wgOk(d, 'verben:leicht')
+        && wgOk(d, 'verben:mittel')
+        && wgOk(d, 'verben:knifflig')
+        && wgOk(d, 'stimmt:leicht')
+        && wgOk(d, 'stimmt:mittel')
+        && wgOk(d, 'stimmt:knifflig')
+        && wgOk(d, 'mitte:leicht')
+        && wgOk(d, 'mitte:mittel')
+        && wgOk(d, 'mitte:knifflig');
     }
 
     match /wg_stand/{code} {
@@ -797,11 +778,13 @@ service cloud.firestore {
                'stimmt:leicht', 'stimmt:mittel', 'stimmt:knifflig',
                'futur:leicht', 'futur:mittel', 'futur:knifflig'];
     }
-    function zeStempelOk(m, k) {
-      return m.get(k, 1) is int && m.get(k, 1) >= 1;
-    }
-    function zeRundenOk(m, k) {
-      return m.get(k, 0) is int && m.get(k, 0) >= 0 && m.get(k, 0) <= 100000;
+    // Ein Aufruf je Schluessel prueft Stempel und Runden zusammen. Firebase wertet je Anfrage
+    // hoechstens 1000 Ausdruecke aus; mit 42 Einzelaufrufen und "is int" war das Limit erreicht
+    // (Emulator 26.11.2026). Ohne "is int": Text oder Map scheitern trotzdem am Vergleich.
+    function zeOk(d, k) {
+      let s = d.stempel.get(k, 1);
+      let r = d.runden.get(k, 0);
+      return s >= 1 && r >= 0 && r <= 100000;
     }
     function zeStandGueltig(d) {
       return d.keys().hasOnly(['stempel', 'runden', 'angelegt', 'geaendert'])
@@ -810,48 +793,27 @@ service cloud.firestore {
         && d.geaendert is int && d.geaendert >= 0
         && d.stempel is map && d.stempel.keys().hasOnly(zeSchluessel())
         && d.runden is map && d.runden.keys().hasOnly(zeSchluessel())
-        && zeStempelOk(d.stempel, 'erkennen:leicht')
-        && zeStempelOk(d.stempel, 'erkennen:mittel')
-        && zeStempelOk(d.stempel, 'erkennen:knifflig')
-        && zeStempelOk(d.stempel, 'praeteritum:leicht')
-        && zeStempelOk(d.stempel, 'praeteritum:mittel')
-        && zeStempelOk(d.stempel, 'praeteritum:knifflig')
-        && zeStempelOk(d.stempel, 'perfekt:leicht')
-        && zeStempelOk(d.stempel, 'perfekt:mittel')
-        && zeStempelOk(d.stempel, 'perfekt:knifflig')
-        && zeStempelOk(d.stempel, 'umschreiben:leicht')
-        && zeStempelOk(d.stempel, 'umschreiben:mittel')
-        && zeStempelOk(d.stempel, 'umschreiben:knifflig')
-        && zeStempelOk(d.stempel, 'zeitfehler:leicht')
-        && zeStempelOk(d.stempel, 'zeitfehler:mittel')
-        && zeStempelOk(d.stempel, 'zeitfehler:knifflig')
-        && zeStempelOk(d.stempel, 'stimmt:leicht')
-        && zeStempelOk(d.stempel, 'stimmt:mittel')
-        && zeStempelOk(d.stempel, 'stimmt:knifflig')
-        && zeStempelOk(d.stempel, 'futur:leicht')
-        && zeStempelOk(d.stempel, 'futur:mittel')
-        && zeStempelOk(d.stempel, 'futur:knifflig')
-        && zeRundenOk(d.runden, 'erkennen:leicht')
-        && zeRundenOk(d.runden, 'erkennen:mittel')
-        && zeRundenOk(d.runden, 'erkennen:knifflig')
-        && zeRundenOk(d.runden, 'praeteritum:leicht')
-        && zeRundenOk(d.runden, 'praeteritum:mittel')
-        && zeRundenOk(d.runden, 'praeteritum:knifflig')
-        && zeRundenOk(d.runden, 'perfekt:leicht')
-        && zeRundenOk(d.runden, 'perfekt:mittel')
-        && zeRundenOk(d.runden, 'perfekt:knifflig')
-        && zeRundenOk(d.runden, 'umschreiben:leicht')
-        && zeRundenOk(d.runden, 'umschreiben:mittel')
-        && zeRundenOk(d.runden, 'umschreiben:knifflig')
-        && zeRundenOk(d.runden, 'zeitfehler:leicht')
-        && zeRundenOk(d.runden, 'zeitfehler:mittel')
-        && zeRundenOk(d.runden, 'zeitfehler:knifflig')
-        && zeRundenOk(d.runden, 'stimmt:leicht')
-        && zeRundenOk(d.runden, 'stimmt:mittel')
-        && zeRundenOk(d.runden, 'stimmt:knifflig')
-        && zeRundenOk(d.runden, 'futur:leicht')
-        && zeRundenOk(d.runden, 'futur:mittel')
-        && zeRundenOk(d.runden, 'futur:knifflig');
+        && zeOk(d, 'erkennen:leicht')
+        && zeOk(d, 'erkennen:mittel')
+        && zeOk(d, 'erkennen:knifflig')
+        && zeOk(d, 'praeteritum:leicht')
+        && zeOk(d, 'praeteritum:mittel')
+        && zeOk(d, 'praeteritum:knifflig')
+        && zeOk(d, 'perfekt:leicht')
+        && zeOk(d, 'perfekt:mittel')
+        && zeOk(d, 'perfekt:knifflig')
+        && zeOk(d, 'umschreiben:leicht')
+        && zeOk(d, 'umschreiben:mittel')
+        && zeOk(d, 'umschreiben:knifflig')
+        && zeOk(d, 'zeitfehler:leicht')
+        && zeOk(d, 'zeitfehler:mittel')
+        && zeOk(d, 'zeitfehler:knifflig')
+        && zeOk(d, 'stimmt:leicht')
+        && zeOk(d, 'stimmt:mittel')
+        && zeOk(d, 'stimmt:knifflig')
+        && zeOk(d, 'futur:leicht')
+        && zeOk(d, 'futur:mittel')
+        && zeOk(d, 'futur:knifflig');
     }
 
     match /ze_stand/{code} {
@@ -885,11 +847,13 @@ service cloud.firestore {
                'stimmt:leicht', 'stimmt:mittel', 'stimmt:knifflig'];
     }
     // Fehlt der Schluessel, gilt er als erfuellt (Standardwert liegt im Bereich).
-    function saStempelOk(m, k) {
-      return m.get(k, 1) is int && m.get(k, 1) >= 1;
-    }
-    function saRundenOk(m, k) {
-      return m.get(k, 0) is int && m.get(k, 0) >= 0 && m.get(k, 0) <= 100000;
+    // Ein Aufruf je Schluessel prueft Stempel und Runden zusammen. Firebase wertet je Anfrage
+    // hoechstens 1000 Ausdruecke aus; mit 42 Einzelaufrufen und "is int" war das Limit erreicht
+    // (Emulator 26.11.2026). Ohne "is int": Text oder Map scheitern trotzdem am Vergleich.
+    function saOk(d, k) {
+      let s = d.stempel.get(k, 1);
+      let r = d.runden.get(k, 0);
+      return s >= 1 && r >= 0 && r <= 100000;
     }
     function saStandGueltig(d) {
       return d.keys().hasOnly(['stempel', 'runden', 'angelegt', 'geaendert'])
@@ -898,48 +862,27 @@ service cloud.firestore {
         && d.geaendert is int && d.geaendert >= 0
         && d.stempel is map && d.stempel.keys().hasOnly(saSchluessel())
         && d.runden is map && d.runden.keys().hasOnly(saSchluessel())
-        && saStempelOk(d.stempel, 'umstellen:leicht')
-        && saStempelOk(d.stempel, 'umstellen:mittel')
-        && saStempelOk(d.stempel, 'umstellen:knifflig')
-        && saStempelOk(d.stempel, 'trennen:leicht')
-        && saStempelOk(d.stempel, 'trennen:mittel')
-        && saStempelOk(d.stempel, 'trennen:knifflig')
-        && saStempelOk(d.stempel, 'finden:leicht')
-        && saStempelOk(d.stempel, 'finden:mittel')
-        && saStempelOk(d.stempel, 'finden:knifflig')
-        && saStempelOk(d.stempel, 'bestimmungen:leicht')
-        && saStempelOk(d.stempel, 'bestimmungen:mittel')
-        && saStempelOk(d.stempel, 'bestimmungen:knifflig')
-        && saStempelOk(d.stempel, 'ergaenzungen:leicht')
-        && saStempelOk(d.stempel, 'ergaenzungen:mittel')
-        && saStempelOk(d.stempel, 'ergaenzungen:knifflig')
-        && saStempelOk(d.stempel, 'erweitern:leicht')
-        && saStempelOk(d.stempel, 'erweitern:mittel')
-        && saStempelOk(d.stempel, 'erweitern:knifflig')
-        && saStempelOk(d.stempel, 'stimmt:leicht')
-        && saStempelOk(d.stempel, 'stimmt:mittel')
-        && saStempelOk(d.stempel, 'stimmt:knifflig')
-        && saRundenOk(d.runden, 'umstellen:leicht')
-        && saRundenOk(d.runden, 'umstellen:mittel')
-        && saRundenOk(d.runden, 'umstellen:knifflig')
-        && saRundenOk(d.runden, 'trennen:leicht')
-        && saRundenOk(d.runden, 'trennen:mittel')
-        && saRundenOk(d.runden, 'trennen:knifflig')
-        && saRundenOk(d.runden, 'finden:leicht')
-        && saRundenOk(d.runden, 'finden:mittel')
-        && saRundenOk(d.runden, 'finden:knifflig')
-        && saRundenOk(d.runden, 'bestimmungen:leicht')
-        && saRundenOk(d.runden, 'bestimmungen:mittel')
-        && saRundenOk(d.runden, 'bestimmungen:knifflig')
-        && saRundenOk(d.runden, 'ergaenzungen:leicht')
-        && saRundenOk(d.runden, 'ergaenzungen:mittel')
-        && saRundenOk(d.runden, 'ergaenzungen:knifflig')
-        && saRundenOk(d.runden, 'erweitern:leicht')
-        && saRundenOk(d.runden, 'erweitern:mittel')
-        && saRundenOk(d.runden, 'erweitern:knifflig')
-        && saRundenOk(d.runden, 'stimmt:leicht')
-        && saRundenOk(d.runden, 'stimmt:mittel')
-        && saRundenOk(d.runden, 'stimmt:knifflig');
+        && saOk(d, 'umstellen:leicht')
+        && saOk(d, 'umstellen:mittel')
+        && saOk(d, 'umstellen:knifflig')
+        && saOk(d, 'trennen:leicht')
+        && saOk(d, 'trennen:mittel')
+        && saOk(d, 'trennen:knifflig')
+        && saOk(d, 'finden:leicht')
+        && saOk(d, 'finden:mittel')
+        && saOk(d, 'finden:knifflig')
+        && saOk(d, 'bestimmungen:leicht')
+        && saOk(d, 'bestimmungen:mittel')
+        && saOk(d, 'bestimmungen:knifflig')
+        && saOk(d, 'ergaenzungen:leicht')
+        && saOk(d, 'ergaenzungen:mittel')
+        && saOk(d, 'ergaenzungen:knifflig')
+        && saOk(d, 'erweitern:leicht')
+        && saOk(d, 'erweitern:mittel')
+        && saOk(d, 'erweitern:knifflig')
+        && saOk(d, 'stimmt:leicht')
+        && saOk(d, 'stimmt:mittel')
+        && saOk(d, 'stimmt:knifflig');
     }
 
     match /sa_stand/{code} {
