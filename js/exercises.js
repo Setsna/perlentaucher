@@ -97,6 +97,8 @@ window.WA = window.WA || {};
 
   T.artikel = {
     cat: 'artikel',
+    // Frage nennt immer die Einzahl: bei gleicher Form in Einzahl und
+    // Mehrzahl (das/die Lebensmittel) waere sonst auch 'die' vertretbar.
     // Mehrzahlwoerter bleiben aussen vor: dort ist 'die' immer richtig,
     // die Frage pruefte also nichts. In allen anderen Uebungen kommen
     // sie weiter vor.
@@ -104,7 +106,7 @@ window.WA = window.WA || {};
     make: function (w) {
       return {
         type: 'artikel', cat: 'artikel', kind: 'choice', layout: 'row3', wordId: w.id,
-        prompt: 'Welcher Artikel passt?',
+        prompt: 'Welcher Artikel passt? (Einzahl)',
         show: { emoji: w.bild, text: w.wort }, speak: w.wort,
         options: ['der', 'die', 'das'].map(function (a) { return { label: a, value: a, cls: 'art-' + a }; }),
         correct: w.artikel, solutionText: full(w)
