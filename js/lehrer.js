@@ -27,6 +27,12 @@
   // zurückgesetzt, nie angezeigt oder ausgewertet. Eine neue Plattform kommt hier
   // UND in SAMMLUNGEN (Sicherung) dazu. Eine Zeile, damit der Test sie findet.
   var PLATTFORMEN = [{ sammlung: 'zs_stand', name: 'Zahlenschwarm', schluessel: 'zahlenschwarm' }, { sammlung: 'fp_stand', name: 'Flaschenpost', schluessel: 'flaschenpost' }, { sammlung: 'ra_stand', name: 'Riff-Akten', schluessel: 'riffakten' }, { sammlung: 'sw_stand', name: 'Seesternwerkstatt', schluessel: 'seesternwerkstatt' }, { sammlung: 'kr_stand', name: 'KI-Korallenriff', schluessel: 'korallenriff' }, { sammlung: 'cb_stand', name: 'Chancenbucht', schluessel: 'chancenbucht' }, { sammlung: 'lu_stand', name: 'Leuchtturmuhr', schluessel: 'leuchtturmuhr' }, { sammlung: 'kw_stand', name: 'Kieselwaage', schluessel: 'kieselwaage' }, { sammlung: 'wg_stand', name: 'Walgesang', schluessel: 'walgesang' }, { sammlung: 'ze_stand', name: 'Zeitenstrom', schluessel: 'zeitenstrom' }, { sammlung: 'sa_stand', name: 'Satzwerft', schluessel: 'satzwerft' }, { sammlung: 'an_stand', name: 'Abyss of Numbers', schluessel: 'abyss' }];
+  // Plattformen ohne Spielstand im gemeinsamen Konto (keine Sammlung, keine
+  // Anmeldung): nur ein Schalter im Reiter Plattformen. Die Sperre wirkt nur
+  // auf die Kachel der Lernlagune („Bald offen“), nicht auf die App selbst.
+  // Schlüssel auch in freigabeSchluessel() der Regeln. Eine Zeile, damit der Test sie findet.
+  var NUR_FREIGABE = [{ name: 'Seepferdchen-Schach', schluessel: 'schach' }];
+  function freigabeListe() { return PLATTFORMEN.concat(NUR_FREIGABE); }
   function plattformNamen() {
     var n = PLATTFORMEN.map(function (x) { return x.name; });
     return n.length > 1 ? n.slice(0, -1).join(', ') + ' und ' + n[n.length - 1] : n.join('');
@@ -1813,7 +1819,7 @@
   // ==========================================================
   //  Reiter: Plattformen (Freigabe)
   //  Ein öffentlich lesbares Dokument oeffentlich/plattformen: je
-  //  Schlüssel aus PLATTFORMEN true (offen) oder false (gesperrt), dazu
+  //  Schlüssel aus freigabeListe() (PLATTFORMEN und NUR_FREIGABE) true (offen) oder false (gesperrt), dazu
   //  geaendert (ms). Keine Kinderdaten, keine Namen, keine Codes. Lesen
   //  darf jeder ohne Anmeldung (Lernlagune), schreiben nur die Lehrkraft.
   //  Für die Leser gilt: fehlt ein Schlüssel oder das Dokument, ist die
@@ -1830,7 +1836,7 @@
   // (so wirkt es für die Leser); im Dokument fehlend = neu, gesperrt.
   function freigabeEntwurf(doc) {
     var e = {};
-    PLATTFORMEN.forEach(function (pf) {
+    freigabeListe().forEach(function (pf) {
       var v = doc ? doc[pf.schluessel] : undefined;
       e[pf.schluessel] = typeof v === 'boolean' ? v : !doc;
     });
@@ -1840,14 +1846,14 @@
   // Das Dokument, wie es gespeichert wird: alle Schlüssel, nur true/false.
   function freigabeDaten(entwurf, jetzt) {
     var d = {};
-    PLATTFORMEN.forEach(function (pf) { d[pf.schluessel] = entwurf[pf.schluessel] === true; });
+    freigabeListe().forEach(function (pf) { d[pf.schluessel] = entwurf[pf.schluessel] === true; });
     d.geaendert = jetzt;
     return d;
   }
   // Was sich beim Speichern geändert hat, für das Protokoll: ["abyss:offen", …].
   // Ohne altes Dokument zählt jede Plattform als geändert.
   function freigabeAenderungen(alt, neu) {
-    return PLATTFORMEN.filter(function (pf) {
+    return freigabeListe().filter(function (pf) {
       return !alt || (alt[pf.schluessel] === true) !== (neu[pf.schluessel] === true);
     }).map(function (pf) { return pf.schluessel + ':' + (neu[pf.schluessel] === true ? 'offen' : 'zu'); });
   }
@@ -1881,7 +1887,8 @@
         (an ? ' checked' : '') + '> ' + text + '</label>';
     };
     return '<tr><td><b>' + esc(pf.name) + '</b>' +
-      (freigabeNeu(freigabe.doc, s) ? ' <span class="neu">neu, noch nicht gespeichert</span>' : '') + '</td>' +
+      (freigabeNeu(freigabe.doc, s) ? ' <span class="neu">neu, noch nicht gespeichert</span>' : '') +
+      (pf.sammlung ? '' : '<br><span class="muted">ohne Anmeldung: sperrt nur die Kachel in der Lernlagune</span>') + '</td>' +
       '<td><div class="schalter" role="radiogroup" aria-label="' + esc('Freigabe ' + pf.name) + '">' +
       radio('offen', 'offen', offen) + radio('zu', 'gesperrt', !offen) + '</div></td></tr>';
   }
@@ -1901,7 +1908,7 @@
         : 'Noch nie gespeichert. Bis dahin gelten alle Plattformen als offen.') + '</p>' +
         '<div class="tabwrap"><table class="tabelle"><thead><tr><th>Plattform</th><th>Freigabe</th></tr></thead><tbody>' +
         '<tr><td><b>Perlentaucher</b></td><td class="muted">immer offen</td></tr>' +
-        PLATTFORMEN.map(freigabeZeile).join('') + '</tbody></table></div>' +
+        freigabeListe().map(freigabeZeile).join('') + '</tbody></table></div>' +
         '<div class="knopfreihe"><button class="btn" id="fgspeichern">Speichern</button>' +
         '<span id="fgstatus" class="muted" aria-live="polite"></span></div>' +
         '<div id="fgmeldung"></div>';
@@ -1927,7 +1934,9 @@
       '<b>Gesperrt</b> heißt: Auf der Lernlagune steht „Bald offen“, und die Plattform lässt die Kinder ' +
       'nach der Code-Eingabe nicht hinein. <b>So wirkt es:</b> Die Lernlagune zeigt den Stempel nach dem Neuladen, ' +
       'die Plattformen sperren beim nächsten Öffnen. Ein Kind, das die Plattform gerade offen hat, merkt es erst dann. ' +
-      'Als Testkind markierte Kinder kommen immer hinein. Die Liste ist öffentlich lesbar ' +
+      'Als Testkind markierte Kinder kommen immer hinein. <b>Ausnahme Seepferdchen-Schach:</b> Es hat keine Anmeldung ' +
+      'und speichert nichts. Gesperrt heißt dort nur „Bald offen“ auf der Lernlagune; wer die Adresse kennt, kann ' +
+      'trotzdem spielen. Die Liste ist öffentlich lesbar ' +
       '(nur offen oder gesperrt, keine Namen). Der Perlentaucher ist immer offen.</div>' +
       '<section class="card">' + inhalt + '</section>' + testkindTeil;
   }
@@ -1941,7 +1950,7 @@
     db.collection('oeffentlich').doc('plattformen').set(daten).then(function () {
       freigabe.doc = daten;
       freigabe.entwurf = freigabeEntwurf(daten);
-      var zu = PLATTFORMEN.filter(function (pf) { return !daten[pf.schluessel]; }).map(function (pf) { return pf.name; });
+      var zu = freigabeListe().filter(function (pf) { return !daten[pf.schluessel]; }).map(function (pf) { return pf.name; });
       var geaendert = freigabeAenderungen(vorher, daten);
       return protokolliere({ aktion: 'freigabe_geaendert', plattformen: geaendert, anzahl: geaendert.length }).then(function (ok) {
         meldeMitProtokoll('Gespeichert (' + esc(zeitText(daten.geaendert)) + '). ' + (zu.length
@@ -2053,7 +2062,7 @@
   // "abyss:offen" -> "Abyss of Numbers (offen)"
   function plattformText(s) {
     var t = String(s).split(':');
-    var pf = PLATTFORMEN.filter(function (x) { return x.schluessel === t[0]; })[0];
+    var pf = freigabeListe().filter(function (x) { return x.schluessel === t[0]; })[0];
     var name = pf ? pf.name : (t[0] === 'perlentaucher' ? 'Perlentaucher' : t[0]);
     var zusatz = { offen: 'offen', zu: 'gesperrt', alles: 'alles', perlen: 'nur Perlen' }[t[1]] || t[1];
     return name + (t.length > 1 ? ' (' + zusatz + ')' : '');

@@ -23,7 +23,8 @@ service cloud.firestore {
         && request.auth.token.email_verified == true
         && request.auth.token.email.lower() in [
              'DEINE-EMAIL@example.com',
-             'ZWEITE-EMAIL@example.com'
+             'ZWEITE-EMAIL@example.com',
+             'DRITTE-EMAIL@example.com'
            ];
     }
 
@@ -940,11 +941,13 @@ service cloud.firestore {
     // keine Namen, keine Codes. Lesen darf jeder, auch ohne Anmeldung
     // (die Lernlagune fragt es ab). Schreiben nur die Lehrkraft.
     // Neue Plattform: Schluessel hier dazu (wie in PLATTFORMEN, js/lehrer.js).
+    // 'schach' (Seepferdchen-Schach, NUR_FREIGABE in js/lehrer.js) hat keinen
+    // Stand und keine Anmeldung: der Schalter wirkt nur auf die Lernlagune.
 
     function freigabeSchluessel() {
       return ['zahlenschwarm', 'flaschenpost', 'riffakten', 'seesternwerkstatt',
               'korallenriff', 'chancenbucht', 'leuchtturmuhr', 'kieselwaage',
-              'walgesang', 'zeitenstrom', 'satzwerft', 'abyss'];
+              'walgesang', 'zeitenstrom', 'satzwerft', 'abyss', 'schach'];
     }
     function freigabeWertOk(d, k) {
       return !(k in d) || d[k] is bool;
@@ -958,7 +961,8 @@ service cloud.firestore {
         && freigabeWertOk(d, 'korallenriff') && freigabeWertOk(d, 'chancenbucht')
         && freigabeWertOk(d, 'leuchtturmuhr') && freigabeWertOk(d, 'kieselwaage')
         && freigabeWertOk(d, 'walgesang') && freigabeWertOk(d, 'zeitenstrom')
-        && freigabeWertOk(d, 'satzwerft') && freigabeWertOk(d, 'abyss');
+        && freigabeWertOk(d, 'satzwerft') && freigabeWertOk(d, 'abyss')
+        && freigabeWertOk(d, 'schach');
     }
 
     match /oeffentlich/{id} {
