@@ -672,8 +672,8 @@ var kinderListe = [{ id: 'aaaa1111', vorname: 'Mila' }, { id: 'bbbb2222', vornam
     [{ id: 'aaaa1111', vorname: '<b>Mila</b>' }, { id: 'bbbb2222', vorname: 'Tom', testkind: true }]);
   var schl = F.PLATTFORMEN.map(function (pf) { return pf.schluessel; });
   var e0 = F.entwurf(null);
-  pruefe('Freigabe: ohne Dokument stehen alle 14 Plattformen (zwölf mit Stand + Schach + Fischtrio) auf offen',
-    schl.length === 14 && schl.indexOf('schach') >= 0 && schl.indexOf('fischtrio') >= 0 && schl.every(function (k) { return e0[k] === true; }));
+  pruefe('Freigabe: ohne Dokument stehen alle 15 Plattformen (zwölf mit Stand + Schach + Fischtrio + Muschelcode) auf offen',
+    schl.length === 15 && schl.indexOf('schach') >= 0 && schl.indexOf('fischtrio') >= 0 && schl.indexOf('muschelcode') >= 0 && schl.every(function (k) { return e0[k] === true; }));
   var gespeichert = { zahlenschwarm: false, flaschenpost: true, geaendert: 5 };
   var e1 = F.entwurf(gespeichert);
   pruefe('Freigabe: gespeicherte Werte gelten, fehlende Plattform im Dokument ist neu und gesperrt',
@@ -681,30 +681,32 @@ var kinderListe = [{ id: 'aaaa1111', vorname: 'Mila' }, { id: 'bbbb2222', vornam
     F.neu(gespeichert, 'abyss') && !F.neu(gespeichert, 'flaschenpost') && !F.neu(null, 'abyss'));
   pruefe('Freigabe: Text statt Wahrheitswert zählt als neu (gesperrt)', F.entwurf({ riffakten: 'ja', geaendert: 1 }).riffakten === false);
   var d1 = F.daten(e1, 1795300000000);
-  pruefe('Freigabe: gespeichert werden genau die 14 Schlüssel und geaendert, nur true/false',
+  pruefe('Freigabe: gespeichert werden genau die 15 Schlüssel und geaendert, nur true/false',
     Object.keys(d1).sort().join('|') === schl.concat(['geaendert']).sort().join('|') &&
     schl.every(function (k) { return typeof d1[k] === 'boolean'; }) && d1.geaendert === 1795300000000 &&
     d1.zahlenschwarm === false && d1.flaschenpost === true && d1.schach === false && !('perlentaucher' in d1));
-  pruefe('Freigabe: Schach und Fischtrio sind nur Freigabe (keine Sammlung, nicht in PLATTFORMEN)',
-    F.NUR.length === 2 && F.NUR[0].schluessel === 'schach' && F.NUR[0].name === 'Seepferdchen-Schach' &&
-    F.NUR[1].schluessel === 'fischtrio' && F.NUR[1].name === 'Fischtrio' && F.NUR.every(function (pf) { return !pf.sammlung; }) &&
-    !new Function(plattformenZeile + '\nreturn PLATTFORMEN;')().some(function (pf) { return pf.schluessel === 'schach' || pf.schluessel === 'fischtrio'; }));
+  pruefe('Freigabe: Schach, Fischtrio und Muschelcode sind nur Freigabe (keine Sammlung, nicht in PLATTFORMEN)',
+    F.NUR.length === 3 && F.NUR[0].schluessel === 'schach' && F.NUR[0].name === 'Seepferdchen-Schach' &&
+    F.NUR[1].schluessel === 'fischtrio' && F.NUR[1].name === 'Fischtrio' &&
+    F.NUR[2].schluessel === 'muschelcode' && F.NUR[2].name === 'Muschelcode' && F.NUR.every(function (pf) { return !pf.sammlung; }) &&
+    !new Function(plattformenZeile + '\nreturn PLATTFORMEN;')().some(function (pf) { return pf.schluessel === 'schach' || pf.schluessel === 'fischtrio' || pf.schluessel === 'muschelcode'; }));
   pruefe('Freigabe: Zeitpunkt lesbar, Unsinn als unbekannt', /^\d+\.\d+\.\d{4}, \d\d:\d\d Uhr$/.test(F.zeit(1795300000000)) && F.zeit('x') === 'unbekannt');
   pruefe('Freigabe: fehlende Regel gibt einen verständlichen Text', /Block „oeffentlich“/.test(F.fehlerText({ code: 'permission-denied' })) &&
     F.fehlerText({ message: '<i>' }) === '&lt;i&gt;');
   F.freigabe.doc = gespeichert; F.freigabe.entwurf = e1;
   var th = F.tab();
   pruefe('Freigabe: eine Zeile je Plattform mit zwei Schaltern, Perlentaucher ohne Schalter',
-    (th.match(/data-fg="/g) || []).length === 28 && /Perlentaucher<\/b><\/td><td class="muted">immer offen/.test(th) &&
+    (th.match(/data-fg="/g) || []).length === 30 && /Perlentaucher<\/b><\/td><td class="muted">immer offen/.test(th) &&
     th.indexOf('data-fg="perlentaucher"') < 0);
   pruefe('Freigabe: gespeicherter Stand ist angehakt',
     /name="fg_zahlenschwarm" value="zu" data-fg="zahlenschwarm" checked/.test(th) &&
     /name="fg_flaschenpost" value="offen" data-fg="flaschenpost" checked/.test(th));
-  pruefe('Freigabe: neue Plattformen tragen den Hinweis (zwölf Stück, Schach und Fischtrio dabei)', (th.match(/neu, noch nicht gespeichert/g) || []).length === 12 &&
+  pruefe('Freigabe: neue Plattformen tragen den Hinweis (dreizehn Stück, Schach, Fischtrio und Muschelcode dabei)', (th.match(/neu, noch nicht gespeichert/g) || []).length === 13 &&
     /Seepferdchen-Schach<\/b> <span class="neu">neu, noch nicht gespeichert/.test(th) &&
-    /Fischtrio<\/b> <span class="neu">neu, noch nicht gespeichert/.test(th));
-  pruefe('Freigabe: nur Schach und Fischtrio tragen den Hinweis „sperrt nur die Kachel“, Hinweistext nennt die Ausnahme',
-    (th.match(/sperrt nur die Kachel in der Lernlagune/g) || []).length === 2 && /Ausnahme Seepferdchen-Schach und Fischtrio/.test(th));
+    /Fischtrio<\/b> <span class="neu">neu, noch nicht gespeichert/.test(th) &&
+    /Muschelcode<\/b> <span class="neu">neu, noch nicht gespeichert/.test(th));
+  pruefe('Freigabe: nur Schach, Fischtrio und Muschelcode tragen den Hinweis „sperrt nur die Kachel“, Hinweistext nennt die Ausnahme',
+    (th.match(/sperrt nur die Kachel in der Lernlagune/g) || []).length === 3 && /Ausnahme Seepferdchen-Schach, Fischtrio und Muschelcode/.test(th));
   pruefe('Freigabe: letzte Änderung, Speichern-Knopf und Meldefeld da', /Zuletzt gespeichert/.test(th) && /id="fgspeichern"/.test(th) && /id="fgmeldung"/.test(th));
   pruefe('Testkind: Tom steht in der Liste mit Knopf, Mila zur Auswahl, Namen durch esc()',
     /data-tkaus="bbbb2222"/.test(th) && /<option value="aaaa1111">&lt;b&gt;Mila&lt;\/b&gt;/.test(th) && th.indexOf('<b>Mila</b>') < 0 &&
@@ -883,10 +885,11 @@ var kinderListe = [{ id: 'aaaa1111', vorname: 'Mila' }, { id: 'bbbb2222', vornam
   V.p.stand = 'fehler'; V.p.fehler = 'x'; pruefe('Reiter Protokoll Fehler: Meldung und Neu-laden-Knopf, keine Tabelle', /melden fehler/.test(V.tab()) && /id="pkneu"/.test(V.tab()) && !/<table/.test(V.tab()));
   pruefe('Freigabe-Änderungen: nur was sich geändert hat, ohne altes Dokument alles',
     V.aend({ abyss: false, satzwerft: true }, { abyss: true, satzwerft: true, zahlenschwarm: false }).join() === 'abyss:offen' &&
-    V.aend(null, { abyss: true }).length === 14 && V.aend({ schach: true }, { schach: false }).indexOf('schach:zu') >= 0 &&
+    V.aend(null, { abyss: true }).length === 15 && V.aend({ schach: true }, { schach: false }).indexOf('schach:zu') >= 0 &&
     V.aend({ fischtrio: false }, { fischtrio: true }).indexOf('fischtrio:offen') >= 0);
   pruefe('Protokoll: Schach-Freigabe lesbar', V.pt('schach:zu') === 'Seepferdchen-Schach (gesperrt)');
   pruefe('Protokoll: Fischtrio-Freigabe lesbar', V.pt('fischtrio:offen') === 'Fischtrio (offen)');
+  pruefe('Protokoll: Muschelcode-Freigabe lesbar', V.pt('muschelcode:zu') === 'Muschelcode (gesperrt)');
 
   // Datenpanne und Löschroutine
   var DP = new Function('kinder', plattformenZeile + '\n' +
