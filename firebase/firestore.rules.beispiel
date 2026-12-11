@@ -943,13 +943,14 @@ service cloud.firestore {
     // Neue Plattform: Schluessel hier dazu (wie in PLATTFORMEN, js/lehrer.js).
     // 'schach' (Seepferdchen-Schach, NUR_FREIGABE in js/lehrer.js) hat keinen
     // Stand und keine Anmeldung: der Schalter wirkt nur auf die Lernlagune.
-    // Ebenso 'fischtrio' (Fischtrio, seit 10.12.2026) und 'muschelcode' (Muschelcode, seit 10.12.2026).
+    // Ebenso 'fischtrio' (Fischtrio, seit 10.12.2026), 'muschelcode' (Muschelcode, seit 10.12.2026)
+    // und 'korallenkette' (Korallenkette, seit 11.12.2026).
 
     function freigabeSchluessel() {
       return ['zahlenschwarm', 'flaschenpost', 'riffakten', 'seesternwerkstatt',
               'korallenriff', 'chancenbucht', 'leuchtturmuhr', 'kieselwaage',
               'walgesang', 'zeitenstrom', 'satzwerft', 'abyss', 'schach',
-              'fischtrio', 'muschelcode'];
+              'fischtrio', 'muschelcode', 'korallenkette'];
     }
     function freigabeWertOk(d, k) {
       return !(k in d) || d[k] is bool;
@@ -965,7 +966,7 @@ service cloud.firestore {
         && freigabeWertOk(d, 'walgesang') && freigabeWertOk(d, 'zeitenstrom')
         && freigabeWertOk(d, 'satzwerft') && freigabeWertOk(d, 'abyss')
         && freigabeWertOk(d, 'schach') && freigabeWertOk(d, 'fischtrio')
-        && freigabeWertOk(d, 'muschelcode');
+        && freigabeWertOk(d, 'muschelcode') && freigabeWertOk(d, 'korallenkette');
     }
 
     match /oeffentlich/{id} {

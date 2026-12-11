@@ -31,7 +31,7 @@
   // Anmeldung): nur ein Schalter im Reiter Plattformen. Die Sperre wirkt nur
   // auf die Kachel der Lernlagune („Bald offen“), nicht auf die App selbst.
   // Schlüssel auch in freigabeSchluessel() der Regeln. Eine Zeile, damit der Test sie findet.
-  var NUR_FREIGABE = [{ name: 'Seepferdchen-Schach', schluessel: 'schach' }, { name: 'Fischtrio', schluessel: 'fischtrio' }, { name: 'Muschelcode', schluessel: 'muschelcode' }];
+  var NUR_FREIGABE = [{ name: 'Seepferdchen-Schach', schluessel: 'schach' }, { name: 'Fischtrio', schluessel: 'fischtrio' }, { name: 'Muschelcode', schluessel: 'muschelcode' }, { name: 'Korallenkette', schluessel: 'korallenkette' }];
   function freigabeListe() { return PLATTFORMEN.concat(NUR_FREIGABE); }
   function plattformNamen() {
     var n = PLATTFORMEN.map(function (x) { return x.name; });
@@ -1934,7 +1934,7 @@
       '<b>Gesperrt</b> heißt: Auf der Lernlagune steht „Bald offen“, und die Plattform lässt die Kinder ' +
       'nach der Code-Eingabe nicht hinein. <b>So wirkt es:</b> Die Lernlagune zeigt den Stempel nach dem Neuladen, ' +
       'die Plattformen sperren beim nächsten Öffnen. Ein Kind, das die Plattform gerade offen hat, merkt es erst dann. ' +
-      'Als Testkind markierte Kinder kommen immer hinein. <b>Ausnahme Seepferdchen-Schach, Fischtrio und Muschelcode:</b> Sie haben keine Anmeldung ' +
+      'Als Testkind markierte Kinder kommen immer hinein. <b>Ausnahme Seepferdchen-Schach, Fischtrio, Muschelcode und Korallenkette:</b> Sie haben keine Anmeldung ' +
       'und speichern nichts. Gesperrt heißt dort nur „Bald offen“ auf der Lernlagune; wer die Adresse kennt, kann ' +
       'trotzdem spielen. Die Liste ist öffentlich lesbar ' +
       '(nur offen oder gesperrt, keine Namen). Der Perlentaucher ist immer offen.</div>' +
