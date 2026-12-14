@@ -80,8 +80,14 @@ service cloud.firestore {
     function istTestkind(code) {
       return get(/databases/$(database)/documents/kinder/$(code)).data.get('testkind', false) == true;
     }
+    // Sperre fuer ein einzelnes Kind (seit 14.12.2026): kinder/<code>.plattformenZu ist
+    // eine Liste von Schluesseln (Lehrerbereich, Reiter Plattformen, "Kinder waehlen").
+    // Sie gilt immer, auch fuer das Testkind. Fehlt das Feld: nichts gesperrt.
+    function fuerKindGesperrt(schluessel, code) {
+      return schluessel in get(/databases/$(database)/documents/kinder/$(code)).data.get('plattformenZu', []);
+    }
     function plattformSchreibbar(schluessel, code) {
-      return plattformOffen(schluessel) || istTestkind(code);
+      return (plattformOffen(schluessel) || istTestkind(code)) && !fuerKindGesperrt(schluessel, code);
     }
 
     // ---------- Kinderliste: Vorname und Code ----------
@@ -988,7 +994,7 @@ service cloud.firestore {
     // Loeschnachweise fuenf Jahre bleiben muessen (MOE Art. 19).
     // text und massnahmen gibt es nur bei einer Datenpanne (aktion 'vorfall').
     function protokollAktionen() {
-      return ['kind_loeschen', 'inaktiv_loeschen', 'perlentaucher_zuruecksetzen', 'plattform_zuruecksetzen', 'auskunft', 'sicherung_herunterladen', 'sicherung_zurueckgespielt', 'kind_sperren', 'kinder_freigeschaltet', 'freigabe_geaendert', 'testkind_gesetzt', 'testkind_entfernt', 'vorfall'];
+      return ['kind_loeschen', 'inaktiv_loeschen', 'perlentaucher_zuruecksetzen', 'plattform_zuruecksetzen', 'auskunft', 'sicherung_herunterladen', 'sicherung_zurueckgespielt', 'kind_sperren', 'kind_plattform_zu', 'kind_plattform_offen', 'kinder_freigeschaltet', 'freigabe_geaendert', 'testkind_gesetzt', 'testkind_entfernt', 'vorfall'];
     }
     function protokollGueltig(d) {
       return d.keys().hasOnly(['zeit', 'aktion', 'codes', 'plattformen', 'anzahl', 'wer', 'datum', 'text', 'massnahmen'])

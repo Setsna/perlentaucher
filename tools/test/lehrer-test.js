@@ -128,7 +128,7 @@ function bauen(db, kinder, um) {
   var koerper = sammlungenZeile + '\n' + plattformenZeile + '\n' +
     'var protokoll = { stand: "neu" }, nutzer = { email: "lehrkraft@example.com" };\n' +
     'var firebase = { firestore: { FieldValue: { serverTimestamp: function () { return "SERVERZEIT"; } } } };\n' +
-    'function zeichnen() {}\n' +
+    'function zeichnen() {}\nfunction meldeJetzt(t, a) { melde(t, a); zeichnen(); }\n' +
     ['plattformNamen', 'sicherungPruefen', 'alleHolen', 'auskunft', 'kindLoeschen', 'standLoeschen',
      'zahl', 'protokollDaten', 'protokolliere', 'protokollWarnung', 'meldeMitProtokoll', 'zeitMs'].map(funktion).join('\n') +
     '\nreturn { SAMMLUNGEN: SAMMLUNGEN, PLATTFORMEN: PLATTFORMEN, sicherungPruefen: sicherungPruefen, alleHolen: alleHolen,' +
@@ -361,7 +361,7 @@ var kinderListe = [{ id: 'aaaa1111', vorname: 'Mila' }, { id: 'bbbb2222', vornam
   // ---- Kinderliste: vier Knöpfe je Zeile, Plattform-Knöpfe im Feld ----
   // Geprüft wird nur der erzeugte Text, nicht die Seite und nicht die Klicks.
   var S = new Function('staende', 'esc', 'zahl', 'fmtCode', 'aktivText', 'wochenBeitrag',
-    plattformenZeile + '\n' + ['kinderZeile', 'resetFeldHtml'].map(funktion).join('\n') +
+    'var staendeFehler = { cccc3333: true };\n' + plattformenZeile + '\n' + ['kinderZeile', 'resetFeldHtml'].map(funktion).join('\n') +
     '\nreturn { PLATTFORMEN: PLATTFORMEN, kinderZeile: kinderZeile, resetFeldHtml: resetFeldHtml };')(
     { aaaa1111: { xp: 5 } },
     function (s) { return String(s).replace(/[&<>"]/g, '?'); },
@@ -370,6 +370,9 @@ var kinderListe = [{ id: 'aaaa1111', vorname: 'Mila' }, { id: 'bbbb2222', vornam
   function knoepfe(html) { return (html.match(/<button[^>]*>[^<]*<\/button>/g) || []).map(function (b) { return b.replace(/<[^>]+>/g, ''); }); }
   var mitStand = S.kinderZeile({ id: 'aaaa1111', vorname: 'Mila' });
   var ohneStand = S.kinderZeile({ id: 'bbbb2222', vorname: 'Tom' });
+  pruefe('nicht ladbarer Stand: „nicht geladen“ statt „noch nie angemeldet“, auch im Feld Zurücksetzen',
+    /nicht geladen/.test(S.kinderZeile({ id: 'cccc3333', vorname: 'Ada' })) && !/noch nie/.test(S.kinderZeile({ id: 'cccc3333', vorname: 'Ada' })) &&
+    /konnte nicht geladen werden/.test(S.resetFeldHtml({ id: 'cccc3333', vorname: 'Ada' }, null)));
   pruefe('Zeile hat genau vier Knöpfe: Auskunft, Zurücksetzen, Sperren, Löschen',
     knoepfe(mitStand).join('|') === 'Auskunft|Zurücksetzen|Sperren|Löschen');
   pruefe('Zeile ohne Perlentaucher-Stand hat dieselben vier Knöpfe',
@@ -398,17 +401,12 @@ var kinderListe = [{ id: 'aaaa1111', vorname: 'Mila' }, { id: 'bbbb2222', vornam
   pruefe('keine Zeile setzt zs_stand oder fp_stand in innerHTML ein', treffer.length === 0);
 
   // ---- „Lange inaktive Kinder löschen“ zählt alle Plattformen ----
-  // letzterTag gibt es in lehrer.js zweimal; es gilt die zweite Fassung
-  // (Reiter Kinder), deshalb wird ab dort ausgeschnitten.
   var TAG = 86400000, jetzt = Date.now();
   function tagText(vorTagen) { return new Date(jetzt - vorTagen * TAG).toISOString().slice(0, 10); }
   function aufraeumer(dbA, kinderA, staendeA) {
-    var ab = quelle.indexOf('Reiter 4: Kinder');
-    var lt = quelle.indexOf('  function letzterTag(', ab);
-    var ltText = quelle.slice(lt, quelle.indexOf('\n  }', lt) + 4);
-    var koerper = plattformenZeile + '\n' + ltText + '\n' +
-      ['tageHer', 'plattformAktiv', 'inaktiveKinder'].map(funktion).join('\n') +
-      '\nreturn { plattformAktiv: plattformAktiv, inaktiveKinder: inaktiveKinder };';
+    var koerper = plattformenZeile + '\n' +
+      ['letzterTag', 'letzterTagText', 'tageHer', 'plattformAktiv', 'perlentaucherStaende', 'inaktiveKinder'].map(funktion).join('\n') +
+      '\nreturn { plattformAktiv: plattformAktiv, staende: perlentaucherStaende, tagText: letzterTagText, inaktiveKinder: function (g, z) { return inaktiveKinder(g, z, staende); } };';
     return new Function('db', 'kinder', 'staende', koerper)(dbA, kinderA, staendeA);
   }
   var kinderA = [{ id: 'aaaa1111', vorname: 'Mila' }, { id: 'bbbb2222', vorname: 'Tom' },
@@ -456,8 +454,20 @@ var kinderListe = [{ id: 'aaaa1111', vorname: 'Mila' }, { id: 'bbbb2222', vornam
   var kaputt = await aufraeumer(dbKaputt, kinderA, staendeA).plattformAktiv().then(function () { return 'durch'; }, function () { return 'abgebrochen'; });
   pruefe('Aufräumen: Lesefehler in einer Plattform bricht ab', kaputt === 'abgebrochen');
   pruefe('alteAufraeumen fragt erst die Plattformen ab und nutzt inaktiveKinder',
-    /plattformAktiv\(\)\.then/.test(funktion('alteAufraeumen')) && /inaktiveKinder\(grenze, zuletzt\)/.test(funktion('alteAufraeumen')) &&
+    /Promise\.all\(\[plattformAktiv\(\), perlentaucherStaende\(\)\]\)/.test(funktion('alteAufraeumen')) && /inaktiveKinder\(grenze, r\[0\], r\[1\]\)/.test(funktion('alteAufraeumen')) &&
     !/tageHer\(letzterTag\(staende\[k\.id\]\)\)/.test(funktion('alteAufraeumen')));
+
+  var dbF1 = attrappe({ fortschritt: { aaaa1111: { lastDay: '2026-12-14' } }, __gesperrt: [] });
+  pruefe('Aufräumen: Perlentaucher-Stände kommen frisch aus der Datenbank', (await aufraeumer(dbF1, [], {}).staende()).aaaa1111.lastDay === '2026-12-14');
+  var dbF2 = attrappe({ __gesperrt: ['fortschritt'] });
+  pruefe('Aufräumen: Lesefehler im Perlentaucher bricht ab, statt „nie aktiv“ zu melden',
+    await aufraeumer(dbF2, [], {}).staende().then(function () { return false; }, function () { return true; }));
+  pruefe('letzterTag gibt es nur einmal; Spalte „Zuletzt“ zeigt 5.2.2026 und „noch nie“',
+    quelle.split('function letzterTag(').length === 2 && A.tagText({ lastDay: '2026-02-05' }) === '5.2.2026' &&
+    A.tagText(null) === 'noch nie' && A.tagText({}) === 'noch nie' && A.tagText({ days: { '2026-01-02': 1 } }) === '2.1.2026');
+  pruefe('Fehler beim Löschen, Aufräumen und bei der Auskunft werden sofort gezeigt (meldeJetzt)',
+    /catch\(function \(e\) \{\s*meldeJetzt\(/.test(funktion('kindLoeschenFragen')) && /catch\(function \(e\) \{ meldeJetzt\(/.test(funktion('auskunft')) &&
+    /if \(!begonnen\) \{ meldeJetzt\(/.test(funktion('alteAufraeumen')) && /meldeJetzt\('Abgebrochen/.test(funktion('listeLeeren')));
 
   // ---- Navigation in zwei Ebenen (Bereiche, darunter Reiter) ----
   // Geprüft werden der erzeugte Text und der Zustand nach dem Wählen,
@@ -663,13 +673,15 @@ var kinderListe = [{ id: 'aaaa1111', vorname: 'Mila' }, { id: 'bbbb2222', vornam
   // Geprüft: Ausgangswerte der Schalter, Daten zum Speichern, Zeichnen mit
   // esc(), Testkind-Liste, Sicherung mit und ohne lesbaren Bereich oeffentlich.
   // Nicht geprüft: Klicks, das echte Firebase, die Regeln.
+  var kindSperreZeile = (quelle.match(/^\s*var KIND_SPERRE = \[.*\];$/m) || [])[0];
   var F = new Function('kinder',
-    plattformenZeile + '\n' + nurFreigabeZeile + '\nvar freigabe = { stand: "da", doc: null, entwurf: null, fehler: "" };\n' +
-    ['esc', 'fmtCode', 'freigabeEntwurf', 'freigabeNeu', 'freigabeDaten', 'zeitText', 'freigabeFehlerText',
+    plattformenZeile + '\n' + nurFreigabeZeile + '\nvar freigabe = { stand: "da", doc: null, entwurf: null, fehler: "" };\nvar kindWahl = { schluessel: null, wahl: {} };\n' + kindSperreZeile + '\n' +
+    ['kindZu', 'kindWahlOeffnen', 'kindWahlAenderungen', 'kindSperreHtml', 'kindWahlZeile', 'freigabeUngespeichert', 'freigabeStatusText', 'freigabeMischen', 'freigabeFremd', 'esc', 'fmtCode', 'freigabeEntwurf', 'freigabeNeu', 'freigabeDaten', 'zeitText', 'freigabeFehlerText',
      'freigabeZeile', 'testkinder', 'tabPlattformen'].map(funktion).join('\n') +
     '\nreturn { PLATTFORMEN: freigabeListe(), NUR: NUR_FREIGABE, freigabe: freigabe, entwurf: freigabeEntwurf, neu: freigabeNeu, daten: freigabeDaten,' +
-    ' zeit: zeitText, fehlerText: freigabeFehlerText, tab: tabPlattformen };')(
-    [{ id: 'aaaa1111', vorname: '<b>Mila</b>' }, { id: 'bbbb2222', vorname: 'Tom', testkind: true }]);
+    ' zeit: zeitText, fehlerText: freigabeFehlerText, tab: tabPlattformen,' +
+    ' offen: freigabeUngespeichert, mischen: freigabeMischen, fremd: freigabeFremd, kindW: kindWahlOeffnen, kindWahl: function () { return kindWahl; }, kindA: kindWahlAenderungen, KS: KIND_SPERRE };')(
+    [{ id: 'aaaa1111', vorname: '<b>Mila</b>', plattformenZu: ['walgesang'] }, { id: 'bbbb2222', vorname: 'Tom', testkind: true }]);
   var schl = F.PLATTFORMEN.map(function (pf) { return pf.schluessel; });
   var e0 = F.entwurf(null);
   pruefe('Freigabe: ohne Dokument stehen alle 16 Plattformen (zwölf mit Stand + Schach + Fischtrio + Muschelcode + Korallenkette) auf offen',
@@ -713,6 +725,32 @@ var kinderListe = [{ id: 'aaaa1111', vorname: 'Mila' }, { id: 'bbbb2222', vornam
   pruefe('Testkind: Tom steht in der Liste mit Knopf, Mila zur Auswahl, Namen durch esc()',
     /data-tkaus="bbbb2222"/.test(th) && /<option value="aaaa1111">&lt;b&gt;Mila&lt;\/b&gt;/.test(th) && th.indexOf('<b>Mila</b>') < 0 &&
     th.indexOf('<option value="bbbb2222"') < 0);
+  // Ungespeichert-Hinweis und zwei Geräte (seit 14.12.2026)
+  pruefe('Freigabe: unverändert kein Hinweis, umgestellt „Noch nicht gespeichert“ auch nach dem Neuzeichnen',
+    !F.offen() && F.tab().indexOf('Noch nicht gespeichert.') < 0 &&
+    (function () { F.freigabe.entwurf.zahlenschwarm = true; var o = F.offen() && F.tab().indexOf('Noch nicht gespeichert.') >= 0; F.freigabe.entwurf.zahlenschwarm = false; return o && !F.offen(); })());
+  var gel = {}, akt = {}; schl.forEach(function (k) { gel[k] = false; akt[k] = false; });
+  akt.walgesang = true; akt.abyss = true;                                   // anderes Gerät hat beide geöffnet
+  var ent = F.entwurf(gel); ent.satzwerft = true;                           // hier nur die Satzwerft
+  var mi = F.mischen(akt, gel, ent);
+  pruefe('Freigabe, zwei Geräte: nur der eigene Schalter ändert sich, fremde Änderungen bleiben und werden genannt',
+    mi.satzwerft === true && mi.walgesang === true && mi.abyss === true && mi.schach === false && F.fremd(akt, gel, mi).join() === 'Walgesang,Abyss of Numbers');
+  var gel2 = Object.assign({}, gel, { walgesang: true }), ent2 = F.entwurf(gel2); ent2.walgesang = false;
+  pruefe('Freigabe, zwei Geräte: der eigene Schalter gewinnt', F.mischen(Object.assign({}, gel, { walgesang: true }), gel2, ent2).walgesang === false);
+  pruefe('Freigabe: erstes Speichern ohne Dokument schreibt alle 16', Object.keys(F.mischen(null, null, F.entwurf(null))).length === 16 && F.fremd(null, null, {}).length === 0);
+
+  // Sperre für einzelne Kinder (seit 14.12.2026)
+  pruefe('Kindersperre: KIND_SPERRE nennt nur Plattformen mit Anmeldung', !!kindSperreZeile && F.KS.length > 0 &&
+    F.KS.every(function (s) { return F.PLATTFORMEN.some(function (pf) { return pf.schluessel === s && pf.sammlung; }); }));
+  pruefe('Kindersperre: Knopf nur bei Plattformen aus KIND_SPERRE, gesperrtes Kind steht mit esc() da',
+    (th.match(/data-kswahl="/g) || []).length === F.KS.length && /Für einzelne Kinder gesperrt: <b>&lt;b&gt;Mila&lt;\/b&gt;<\/b>/.test(th) && th.indexOf('data-kskind') < 0);
+  F.kindW('walgesang'); var tk1 = F.tab();
+  pruefe('Kindersperre: Auswahl zeigt jedes Kind, Mila angehakt, Tom nicht',
+    (tk1.match(/data-kskind="/g) || []).length === 2 && /data-kskind="aaaa1111" checked/.test(tk1) && /data-kskind="bbbb2222">/.test(tk1) && /id="ksspeichern"/.test(tk1));
+  pruefe('Kindersperre: ohne Umstellen keine Änderung', F.kindA().zu.length === 0 && F.kindA().offen.length === 0);
+  F.kindWahl().wahl.aaaa1111 = false; F.kindWahl().wahl.bbbb2222 = true;
+  pruefe('Kindersperre: Änderungen nach gesperrt und offen getrennt', F.kindA().zu.join() === 'bbbb2222' && F.kindA().offen.join() === 'aaaa1111');
+  F.kindWahl().schluessel = null;
   F.freigabe.stand = 'fehler'; F.freigabe.fehler = 'kaputt';
   var tf = F.tab();
   pruefe('Freigabe: Ladefehler zeigt Meldung und Knopf, keine Schalter', /melden fehler/.test(tf) && /id="fgneu"/.test(tf) && tf.indexOf('data-fg=') < 0);
@@ -755,8 +793,8 @@ var kinderListe = [{ id: 'aaaa1111', vorname: 'Mila' }, { id: 'bbbb2222', vornam
   var AKT = new Function(aktionenZeile + '\nreturn PROTOKOLL_AKTIONEN;')();
   var regelAkt = ((regeln.match(/function protokollAktionen\(\) \{\s*return \[([^\]]*)\];/) || [])[1] || '')
     .split(',').map(function (s) { return s.trim().replace(/'/g, ''); }).filter(Boolean);
-  pruefe('Aktionen in lehrer.js und Regeln sind dieselben (13)',
-    regelAkt.length === 13 && Object.keys(AKT).sort().join('|') === regelAkt.slice().sort().join('|'));
+  pruefe('Aktionen in lehrer.js und Regeln sind dieselben (15)',
+    regelAkt.length === 15 && Object.keys(AKT).sort().join('|') === regelAkt.slice().sort().join('|'));
   var P0 = new Function(plattformenZeile + '\nreturn PLATTFORMEN;')();
   pruefe('Regeln: jede der zwölf Stand-Sammlungen prüft die Freigabe mit ihrem Schlüssel',
     P0.every(function (pf) {
@@ -770,6 +808,9 @@ var kinderListe = [{ id: 'aaaa1111', vorname: 'Mila' }, { id: 'bbbb2222', vornam
   pruefe('Regeln: fehlendes Dokument oder fehlender Schlüssel = gesperrt, Testkind ausgenommen',
     /exists\(\/databases\/\$\(database\)\/documents\/oeffentlich\/plattformen\)\s*&& get\(\/databases\/\$\(database\)\/documents\/oeffentlich\/plattformen\)\.data\.get\(schluessel, false\) == true/.test(regeln) &&
     /data\.get\('testkind', false\) == true/.test(regeln));
+  pruefe('Regeln: Sperre am Kind gilt für alle, auch für das Testkind; fehlendes Feld sperrt nichts',
+    /return \(plattformOffen\(schluessel\) \|\| istTestkind\(code\)\) && !fuerKindGesperrt\(schluessel, code\);/.test(regeln) &&
+    /return schluessel in get\([^;]*\)\.data\.get\('plattformenZu', \[\]\);/.test(regeln));
   pruefe('Regeln: jeder Schlüssel aus PLATTFORMEN steht in freigabeSchluessel()',
     P0.every(function (pf) { return (regeln.split('function freigabeSchluessel()')[1] || '').split('}')[0].indexOf("'" + pf.schluessel + "'") >= 0; }));
   var NF0 = new Function(nurFreigabeZeile + '\nreturn NUR_FREIGABE;')();

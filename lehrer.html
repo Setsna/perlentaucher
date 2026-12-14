@@ -115,6 +115,10 @@
   .schalter label:has(input[value="zu"]:checked) { border-color: var(--bad-d); background: var(--bad-bg); color: var(--bad-d); }
   .schalter input { width: 20px; height: 20px; margin: 0; accent-color: var(--brand); }
   .neu { background: var(--sand); color: var(--sand-ink); border-radius: 8px; padding: 2px 8px; font-size: 13px; font-weight: 700; }
+  .kindsperre { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+  .kswahl { border: 2px solid var(--line); border-radius: 14px; padding: 12px 16px; margin: 0; }
+  .kswahl legend { font-weight: 700; padding: 0 6px; }
+  .kswahl .typen { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
   .tkliste { list-style: none; padding: 0; margin: 12px 0 0; }
   .tkliste li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 0; }
   .sortknopf { font: inherit; text-transform: inherit; letter-spacing: inherit; color: inherit; background: none;

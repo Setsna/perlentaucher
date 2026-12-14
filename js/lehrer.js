@@ -12,6 +12,7 @@
   'use strict';
   var $app = document.getElementById('app');
   var auth, db, nutzer = null;
+  var staendeFehler = {};   // Code -> true: Perlentaucher-Stand war beim Laden nicht lesbar
   var kinder = [], staende = {}, woerter = [], fragen = [], einst = {}, klassenPerlen = null;
   var wochen = [];   // [{ id: '2026-W41', perlen: 412 }], neueste zuerst
   var reiter = 'fortschritt', filterListe = '', meldung = null;
@@ -33,6 +34,10 @@
   // Schlüssel auch in freigabeSchluessel() der Regeln. Eine Zeile, damit der Test sie findet.
   var NUR_FREIGABE = [{ name: 'Seepferdchen-Schach', schluessel: 'schach' }, { name: 'Fischtrio', schluessel: 'fischtrio' }, { name: 'Muschelcode', schluessel: 'muschelcode' }, { name: 'Korallenkette', schluessel: 'korallenkette' }];
   function freigabeListe() { return PLATTFORMEN.concat(NUR_FREIGABE); }
+  // Plattformen, die eine Sperre für einzelne Kinder selbst prüfen (kinder/<code>.plattformenZu).
+  // Nur sie bekommen im Reiter Plattformen den Knopf „Kinder wählen“. Ein Schlüssel kommt erst hier
+  // hinein, wenn die Plattform mit der Prüfung live ist. Eine Zeile, damit der Test sie findet.
+  var KIND_SPERRE = ['walgesang'];
   function plattformNamen() {
     var n = PLATTFORMEN.map(function (x) { return x.name; });
     return n.length > 1 ? n.slice(0, -1).join(', ') + ' und ' + n[n.length - 1] : n.join('');
@@ -63,13 +68,15 @@
     return !!(f && f.resetAt && f.resetGesehen !== f.resetAt);
   }
 
-  function letzterTag(f) {
-    if (!f || !f.lastDay) return 'noch nie';
-    var t = String(f.lastDay).split('-');
+  function letzterTagText(f) {
+    var t = String(letzterTag(f) || '').split('-');
     if (t.length !== 3) return 'noch nie';
     return t[2].replace(/^0/, '') + '.' + t[1].replace(/^0/, '') + '.' + t[0];
   }
+  // melde() merkt sich die Meldung nur, sichtbar wird sie beim nächsten zeichnen().
+  // Folgt danach kein zeichnen() oder laden(), gehört meldeJetzt() hin.
   function melde(text, art) { meldung = { text: text, art: art || 'ok' }; }
+  function meldeJetzt(text, art) { melde(text, art); zeichnen(); }
 
   // Zeitstempel eines Bildes als Datum
   function tagVon(ts) {
@@ -201,8 +208,8 @@
 
       return Promise.all(kinder.map(function (k) {
         return db.collection('fortschritt').doc(k.id).get()
-          .then(function (f) { staende[k.id] = f.exists ? f.data() : null; })
-          .catch(function () { staende[k.id] = null; });
+          .then(function (f) { staende[k.id] = f.exists ? f.data() : null; delete staendeFehler[k.id]; })
+          .catch(function () { staende[k.id] = null; staendeFehler[k.id] = true; });
       }));
     }).then(zeichnen).catch(zeigeFehler);
   }
@@ -244,7 +251,8 @@
       : reiter === 'an_schwer' ? tabAnSchwer()
       : tabFortschritt();
 
-    var m = meldung ? '<div class="melden ' + meldung.art + '">' + meldung.text + '</div>' : '';
+    var gemeldet = !!meldung;
+    var m = meldung ? '<div id="meldung" role="status" class="melden ' + meldung.art + '">' + meldung.text + '</div>' : '';
     meldung = null;
 
     $app.innerHTML = '<div class="lehrer">' +
@@ -254,6 +262,8 @@
       '<a class="btn ghost mini" href="index.html" style="text-decoration:none">Zur App</a>' +
       '<button class="btn ghost mini" id="abmelden">Abmelden</button></div></div>' +
       navHtml() + m + inhalt + '</div>';
+    // Die Meldung steht oben. Wer weiter unten geklickt hat, sähe sie sonst nicht.
+    if (gemeldet) el('meldung').scrollIntoView({ block: 'nearest' });
 
     bindeKopf();
     document.querySelectorAll('[data-bereich]').forEach(function (b) {
@@ -356,7 +366,7 @@
         '<td class="num">' + (f ? sicher : '–') + '</td>' +
         '<td>' + stufenWahl(k) + '</td>' +
         '<td>' + listenWahl(k, listen) + '</td>' +
-        '<td>' + esc(letzterTag(f)) + '</td></tr>';
+        '<td>' + esc(staendeFehler[k.id] ? 'nicht geladen' : letzterTagText(f)) + '</td></tr>';
     }).join('');
 
     return '<h2 class="nurvorlesen">Überblick</h2>' +
@@ -557,7 +567,7 @@
       'die Anzahl ein: ' + raus.length;
     var antwort = prompt(frage, '');
     if (String(antwort).trim() !== String(raus.length)) {
-      melde('Abgebrochen – es wurde nichts gelöscht.');
+      meldeJetzt('Abgebrochen – es wurde nichts gelöscht.');
       return;
     }
     var haeppchen = [];
@@ -937,8 +947,8 @@
   function kinderZeile(k) {
     var f = staende[k.id];
     return '<tr><td><b>' + esc(k.vorname) + '</b>' + (k.testkind === true ? ' <span class="muted">(Testkind)</span>' : '') + '</td><td class="code">' + esc(fmtCode(k.id)) + '</td>' +
-      '<td>' + (f ? zahl(f.xp) + ' Perlen' : 'noch nie angemeldet') + '</td>' +
-      '<td>' + aktivText(f) + '</td>' +
+      '<td>' + (staendeFehler[k.id] ? 'nicht geladen' : f ? zahl(f.xp) + ' Perlen' : 'noch nie angemeldet') + '</td>' +
+      '<td>' + (staendeFehler[k.id] ? '<span class="muted">unbekannt</span>' : aktivText(f)) + '</td>' +
       '<td style="white-space:nowrap">' +
       '<button class="btn ghost mini" data-auskunft="' + esc(k.id) + '">Auskunft</button> ' +
       '<button class="btn ghost mini" data-reset="' + esc(k.id) + '">Zurücksetzen</button> ' +
@@ -1850,6 +1860,34 @@
     d.geaendert = jetzt;
     return d;
   }
+  // Was an den Schaltern anders steht als zuletzt geladen. Eine neue Plattform
+  // mit unberührtem Vorschlag zählt nicht (sie trägt ihren eigenen Hinweis).
+  function freigabeUngespeichert() {
+    if (freigabe.stand !== 'da') return false;
+    var vorher = freigabeEntwurf(freigabe.doc);
+    return freigabeListe().some(function (pf) { return vorher[pf.schluessel] !== freigabe.entwurf[pf.schluessel]; });
+  }
+  function freigabeStatusText() { return freigabeUngespeichert() ? 'Noch nicht gespeichert.' : ''; }
+  // Zwei Geräte: aktuell ist das Dokument, wie es jetzt in der Datenbank steht,
+  // geladen das, was diese Seite kennt. Hier umgestellte Schalter gelten, alle
+  // anderen bleiben, wie sie in der Datenbank stehen.
+  function freigabeMischen(aktuell, geladen, entwurf) {
+    var vorher = freigabeEntwurf(geladen), neu = {};
+    freigabeListe().forEach(function (pf) {
+      var s = pf.schluessel, da = aktuell ? aktuell[s] : undefined;
+      neu[s] = entwurf[s] !== vorher[s] || typeof da !== 'boolean' ? entwurf[s] === true : da;
+    });
+    return neu;
+  }
+  // Namen der Plattformen, die inzwischen woanders umgestellt wurden und so bleiben.
+  function freigabeFremd(aktuell, geladen, daten) {
+    if (!aktuell) return [];
+    return freigabeListe().filter(function (pf) {
+      var s = pf.schluessel;
+      return typeof aktuell[s] === 'boolean' && aktuell[s] !== (geladen ? geladen[s] : undefined) && daten[s] === aktuell[s] &&
+        aktuell[s] !== freigabeEntwurf(geladen)[s];
+    }).map(function (pf) { return pf.name; });
+  }
   // Was sich beim Speichern geändert hat, für das Protokoll: ["abyss:offen", …].
   // Ohne altes Dokument zählt jede Plattform als geändert.
   function freigabeAenderungen(alt, neu) {
@@ -1880,6 +1918,82 @@
     }).then(function () { if (reiter === 'plattformen') zeichnen(); });
   }
 
+  // ---------- Sperre für einzelne Kinder ----------
+  // kinder/<code>.plattformenZu ist eine Liste von Schlüsseln, z. B. ['walgesang'].
+  // Fehlt sie, ist für das Kind nichts gesperrt. Die Sperre am Kind gilt immer, auch
+  // für ein Testkind. Geschrieben wird je Kind nur dieser eine Schlüssel.
+  var kindWahl = { schluessel: null, wahl: {} };   // offene Auswahl: Plattform und Code -> gesperrt?
+  function kindZu(k, schluessel) { return Array.isArray(k.plattformenZu) && k.plattformenZu.indexOf(schluessel) >= 0; }
+  function kindWahlOeffnen(schluessel) {
+    kindWahl = { schluessel: schluessel, wahl: {} };
+    kinder.forEach(function (k) { kindWahl.wahl[k.id] = kindZu(k, schluessel); });
+  }
+  // Was sich gegenüber dem bekannten Stand ändert: { zu: [Codes], offen: [Codes] }
+  function kindWahlAenderungen() {
+    var anders = kinder.filter(function (k) { return kindWahl.wahl[k.id] !== undefined && kindWahl.wahl[k.id] !== kindZu(k, kindWahl.schluessel); });
+    return {
+      zu: anders.filter(function (k) { return kindWahl.wahl[k.id]; }).map(function (k) { return k.id; }),
+      offen: anders.filter(function (k) { return !kindWahl.wahl[k.id]; }).map(function (k) { return k.id; })
+    };
+  }
+  function kindSperreHtml(pf) {
+    var s = pf.schluessel;
+    if (KIND_SPERRE.indexOf(s) < 0) return '';
+    var zu = kinder.filter(function (k) { return kindZu(k, s); }), auf = kindWahl.schluessel === s;
+    return '<div class="kindsperre"><span>' + (zu.length
+        ? 'Für einzelne Kinder gesperrt: <b>' + zu.map(function (k) { return esc(k.vorname); }).join(', ') + '</b>'
+        : '<span class="muted">Für kein Kind einzeln gesperrt.</span>') + '</span> ' +
+      (auf ? '' : '<button class="btn ghost mini" data-kswahl="' + esc(s) + '" aria-label="' + esc(pf.name + ': Kinder zum Sperren wählen') + '">Kinder wählen</button>') + '</div>';
+  }
+  // Die Auswahl steht in einer eigenen Tabellenzeile unter der Plattform, sonst
+  // drückt sie die Spalte mit den Schaltern zusammen.
+  function kindWahlZeile(pf) {
+    if (KIND_SPERRE.indexOf(pf.schluessel) < 0 || kindWahl.schluessel !== pf.schluessel) return '';
+    return '<tr><td colspan="2"><fieldset class="kswahl" id="kswahl" tabindex="-1"><legend>' + esc(pf.name) + ' sperren für:</legend>' +
+        (kinder.length ? '<div class="typen">' + kinder.map(function (k) {
+          return '<label><input type="checkbox" data-kskind="' + esc(k.id) + '"' + (kindWahl.wahl[k.id] ? ' checked' : '') + '> ' +
+            '<span>' + esc(k.vorname) + (k.testkind === true ? ' <span class="muted">(Testkind)</span>' : '') + '</span></label>';
+        }).join('') + '</div>' : '<p class="muted">Noch keine Kinder freigeschaltet.</p>') +
+        '<p class="muted">Angehakt heißt gesperrt. Die Sperre greift, wenn das Kind die Plattform das nächste Mal mit Internet öffnet. ' +
+        'Sein Stand bleibt erhalten. Ist die Plattform für die ganze Klasse gesperrt, bleibt sie auch für Kinder ohne Haken zu.</p>' +
+        '<div class="knopfreihe"><button class="btn" id="ksspeichern">Auswahl speichern</button>' +
+        '<button class="btn ghost" id="ksab">Abbrechen</button></div><div id="ksmeldung"></div></fieldset></td></tr>';
+  }
+  function kindSperreSpeichern() {
+    var pf = PLATTFORMEN.filter(function (x) { return x.schluessel === kindWahl.schluessel; })[0];
+    if (!pf) return Promise.resolve();
+    var s = pf.schluessel, a = kindWahlAenderungen(), F = firebase.firestore.FieldValue;
+    if (!a.zu.length && !a.offen.length) { kindWahl.schluessel = null; zeichnen(); return Promise.resolve(); }
+    var paket = db.batch();
+    a.zu.forEach(function (id) { paket.update(db.collection('kinder').doc(id), { plattformenZu: F.arrayUnion(s) }); });
+    a.offen.forEach(function (id) { paket.update(db.collection('kinder').doc(id), { plattformenZu: F.arrayRemove(s) }); });
+    el('ksspeichern').disabled = true;
+    return paket.commit().then(function () {
+      kinder.forEach(function (k) {
+        var liste = (Array.isArray(k.plattformenZu) ? k.plattformenZu : []).filter(function (x) { return x !== s; });
+        if (a.zu.indexOf(k.id) >= 0) k.plattformenZu = liste.concat([s]);
+        if (a.offen.indexOf(k.id) >= 0) k.plattformenZu = liste;
+      });
+      kindWahl.schluessel = null;
+      return Promise.all([
+        a.zu.length ? protokolliere({ aktion: 'kind_plattform_zu', codes: a.zu, plattformen: [s], anzahl: a.zu.length }) : true,
+        a.offen.length ? protokolliere({ aktion: 'kind_plattform_offen', codes: a.offen, plattformen: [s], anzahl: a.offen.length }) : true
+      ]).then(function (ok) {
+        var namen = function (ids) {
+          return kinder.filter(function (k) { return ids.indexOf(k.id) >= 0; }).map(function (k) { return esc(k.vorname); }).join(', ');
+        };
+        meldeMitProtokoll(esc(pf.name) + ': ' + [a.zu.length ? 'gesperrt für ' + namen(a.zu) : '',
+          a.offen.length ? 'nicht mehr einzeln gesperrt für ' + namen(a.offen) : ''].filter(Boolean).join('; ') + '.', ok[0] && ok[1]);
+        zeichnen();
+      });
+    }).catch(function (e) {
+      var m = el('ksmeldung'), b = el('ksspeichern');
+      if (b) b.disabled = false;
+      if (m) m.innerHTML = '<div class="melden fehler">Nicht gespeichert: ' + esc((e && e.message) || 'unbekannter Fehler') +
+        ' Deine Auswahl steht noch da, du kannst es noch einmal versuchen.</div>';
+    });
+  }
+
   function freigabeZeile(pf) {
     var s = pf.schluessel, offen = freigabe.entwurf[s] === true;
     var radio = function (wert, text, an) {
@@ -1888,9 +2002,10 @@
     };
     return '<tr><td><b>' + esc(pf.name) + '</b>' +
       (freigabeNeu(freigabe.doc, s) ? ' <span class="neu">neu, noch nicht gespeichert</span>' : '') +
-      (pf.sammlung ? '' : '<br><span class="muted">ohne Anmeldung: sperrt nur die Kachel in der Lernlagune</span>') + '</td>' +
+      (pf.sammlung ? '' : '<br><span class="muted">ohne Anmeldung: sperrt nur die Kachel in der Lernlagune</span>') +
+      kindSperreHtml(pf) + '</td>' +
       '<td><div class="schalter" role="radiogroup" aria-label="' + esc('Freigabe ' + pf.name) + '">' +
-      radio('offen', 'offen', offen) + radio('zu', 'gesperrt', !offen) + '</div></td></tr>';
+      radio('offen', 'offen', offen) + radio('zu', 'gesperrt', !offen) + '</div></td></tr>' + kindWahlZeile(pf);
   }
 
   function testkinder() { return kinder.filter(function (k) { return k.testkind === true; }); }
@@ -1910,7 +2025,7 @@
         '<tr><td><b>Perlentaucher</b></td><td class="muted">immer offen</td></tr>' +
         freigabeListe().map(freigabeZeile).join('') + '</tbody></table></div>' +
         '<div class="knopfreihe"><button class="btn" id="fgspeichern">Speichern</button>' +
-        '<span id="fgstatus" class="muted" aria-live="polite"></span></div>' +
+        '<span id="fgstatus" class="muted" aria-live="polite">' + freigabeStatusText() + '</span></div>' +
         '<div id="fgmeldung"></div>';
     }
 
@@ -1934,7 +2049,8 @@
       '<b>Gesperrt</b> heißt: Auf der Lernlagune steht „Bald offen“, und die Plattform lässt die Kinder ' +
       'nach der Code-Eingabe nicht hinein. <b>So wirkt es:</b> Die Lernlagune zeigt den Stempel nach dem Neuladen, ' +
       'die Plattformen sperren beim nächsten Öffnen. Ein Kind, das die Plattform gerade offen hat, merkt es erst dann. ' +
-      'Als Testkind markierte Kinder kommen immer hinein. <b>Ausnahme Seepferdchen-Schach, Fischtrio, Muschelcode und Korallenkette:</b> Sie haben keine Anmeldung ' +
+      'Als Testkind markierte Kinder kommen auch dann hinein. <b>Einzelne Kinder</b> sperrst du mit „Kinder wählen“: ' +
+      'Für sie ist die Plattform zu, die anderen nutzen sie weiter. Das gilt auch für ein Testkind. <b>Ausnahme Seepferdchen-Schach, Fischtrio, Muschelcode und Korallenkette:</b> Sie haben keine Anmeldung ' +
       'und speichern nichts. Gesperrt heißt dort nur „Bald offen“ auf der Lernlagune; wer die Adresse kennt, kann ' +
       'trotzdem spielen. Die Liste ist öffentlich lesbar ' +
       '(nur offen oder gesperrt, keine Namen). Der Perlentaucher ist immer offen.</div>' +
@@ -1943,19 +2059,27 @@
 
   function freigabeSpeichern() {
     var knopf = el('fgspeichern'), m = el('fgmeldung');
-    var daten = freigabeDaten(freigabe.entwurf, Date.now());
+    var geladen = freigabe.doc, entwurf = Object.assign({}, freigabe.entwurf);
+    var vorher = null, daten = null, ref = db.collection('oeffentlich').doc('plattformen');
     knopf.disabled = true;
     m.innerHTML = '<div class="melden">Wird gespeichert …</div>';
-    var vorher = freigabe.doc;
-    db.collection('oeffentlich').doc('plattformen').set(daten).then(function () {
+    // In einer Transaktion: erst lesen, dann nur die hier umgestellten Schalter ändern.
+    db.runTransaction(function (t) {
+      return t.get(ref).then(function (s) {
+        vorher = s.exists ? s.data() : null;
+        daten = freigabeDaten(freigabeMischen(vorher, geladen, entwurf), Date.now());
+        t.set(ref, daten);
+      });
+    }).then(function () {
       freigabe.doc = daten;
       freigabe.entwurf = freigabeEntwurf(daten);
       var zu = freigabeListe().filter(function (pf) { return !daten[pf.schluessel]; }).map(function (pf) { return pf.name; });
-      var geaendert = freigabeAenderungen(vorher, daten);
+      var geaendert = freigabeAenderungen(vorher, daten), fremd = freigabeFremd(vorher, geladen, daten);
       return protokolliere({ aktion: 'freigabe_geaendert', plattformen: geaendert, anzahl: geaendert.length }).then(function (ok) {
         meldeMitProtokoll('Gespeichert (' + esc(zeitText(daten.geaendert)) + '). ' + (zu.length
           ? 'Gesperrt: ' + esc(zu.join(', ')) + '. Alle anderen sind offen.'
-          : 'Alle Plattformen sind offen.'), ok);
+          : 'Alle Plattformen sind offen.') + (fremd.length
+          ? ' <b>Auf einem anderen Gerät geändert und so übernommen:</b> ' + esc(fremd.join(', ')) + '.' : ''), ok);
         zeichnen();
       });
     }).catch(function (e) {
@@ -1991,9 +2115,17 @@
       r.onchange = function () {
         freigabe.entwurf[r.getAttribute('data-fg')] = r.value === 'offen';
         var s = el('fgstatus');
-        if (s) s.textContent = 'Noch nicht gespeichert.';
+        if (s) s.textContent = freigabeStatusText();
       };
     });
+    document.querySelectorAll('[data-kswahl]').forEach(function (b) {
+      b.onclick = function () { kindWahlOeffnen(b.getAttribute('data-kswahl')); zeichnen(); el('kswahl').focus(); };
+    });
+    document.querySelectorAll('[data-kskind]').forEach(function (c) {
+      c.onchange = function () { kindWahl.wahl[c.getAttribute('data-kskind')] = c.checked; };
+    });
+    if (el('ksspeichern')) el('ksspeichern').onclick = kindSperreSpeichern;
+    if (el('ksab')) el('ksab').onclick = function () { kindWahl.schluessel = null; zeichnen(); };
     var an = el('tkan');
     if (an) an.onclick = function () { testkindSetzen(el('tkwahl').value, true); };
     document.querySelectorAll('[data-tkaus]').forEach(function (b) {
@@ -2014,7 +2146,7 @@
   //  bleibt die Aktion, und die Meldung trägt eine Warnung.
   // ==========================================================
   // Aktionen wie in protokollAktionen() der Firestore-Regeln. Eine Zeile, damit der Test sie findet.
-  var PROTOKOLL_AKTIONEN = { kind_loeschen: 'Kind gelöscht (alle Plattformen)', inaktiv_loeschen: 'Lange inaktives Kind gelöscht', perlentaucher_zuruecksetzen: 'Perlentaucher zurückgesetzt', plattform_zuruecksetzen: 'Plattform zurückgesetzt', auskunft: 'Auskunft erstellt', sicherung_herunterladen: 'Sicherung heruntergeladen', sicherung_zurueckgespielt: 'Sicherung zurückgespielt', kind_sperren: 'Zugang gesperrt', kinder_freigeschaltet: 'Kinder freigeschaltet', freigabe_geaendert: 'Plattform-Freigabe geändert', testkind_gesetzt: 'Als Testkind markiert', testkind_entfernt: 'Testkind-Kennzeichen entfernt', vorfall: 'Datenpanne erfasst' };
+  var PROTOKOLL_AKTIONEN = { kind_loeschen: 'Kind gelöscht (alle Plattformen)', inaktiv_loeschen: 'Lange inaktives Kind gelöscht', perlentaucher_zuruecksetzen: 'Perlentaucher zurückgesetzt', plattform_zuruecksetzen: 'Plattform zurückgesetzt', auskunft: 'Auskunft erstellt', sicherung_herunterladen: 'Sicherung heruntergeladen', sicherung_zurueckgespielt: 'Sicherung zurückgespielt', kind_sperren: 'Zugang gesperrt', kind_plattform_zu: 'Plattform für Kinder gesperrt', kind_plattform_offen: 'Plattform-Sperre für Kinder aufgehoben', kinder_freigeschaltet: 'Kinder freigeschaltet', freigabe_geaendert: 'Plattform-Freigabe geändert', testkind_gesetzt: 'Als Testkind markiert', testkind_entfernt: 'Testkind-Kennzeichen entfernt', vorfall: 'Datenpanne erfasst' };
   var protokoll = { stand: 'neu', liste: [], fehler: '' };   // stand: neu | laedt | da | fehler
 
   // Der Eintrag, wie er gespeichert wird. Codes klein und nur [a-z0-9],
@@ -2606,7 +2738,9 @@
         var id = b.getAttribute('data-kindweg');
         var k = kinder.filter(function (x) { return x.id === id; })[0];
         if (!confirm('Zugang von ' + k.vorname + ' sperren?\n\nDer Aufkleber funktioniert danach nicht mehr. ' +
-          'Der Spielstand bleibt gespeichert und kommt zurück, wenn du denselben Code erneut freischaltest.')) return;
+          'Der Spielstand bleibt gespeichert und kommt zurück, wenn du denselben Code erneut freischaltest.' +
+          (Array.isArray(k.plattformenZu) && k.plattformenZu.length
+            ? '\n\nAchtung: Die einzeln gesperrten Plattformen dieses Kindes musst du danach neu setzen.' : ''))) return;
         db.collection('kinder').doc(id).delete()
           .then(function () { return protokolliere({ aktion: 'kind_sperren', codes: [id], anzahl: 1 }); })
           .then(function (ok) { meldeMitProtokoll('Zugang von ' + esc(k.vorname) + ' gesperrt.', ok); laden(); })
@@ -2631,7 +2765,7 @@
   function auskunft(id) {
     var k = kinder.filter(function (x) { return x.id === id; })[0];
     if (!k) return;
-    melde('Auskunft für ' + esc(k.vorname) + ' wird zusammengestellt …');
+    meldeJetzt('Auskunft für ' + esc(k.vorname) + ' wird zusammengestellt …');
     Promise.all([
       db.collection('kinder').doc(id).get(),
       db.collection('fortschritt').doc(id).get(),
@@ -2678,7 +2812,7 @@
         meldeMitProtokoll(text, ok);
         zeichnen();
       });
-    }).catch(function (e) { melde('Fehler: ' + esc(e.message), 'fehler'); });
+    }).catch(function (e) { meldeJetzt('Auskunft für ' + esc(k.vorname) + ' hat nicht geklappt: ' + esc(e.message), 'fehler'); });
   }
 
   // Endgültig löschen: Kindeintrag, Fortschritt, alle Bilder und die
@@ -2735,7 +2869,7 @@
         'Das lässt sich nicht rückgängig machen.\n\n' +
         'Tipp: Vorher „Auskunft" anklicken, wenn du eine Kopie behalten willst.')) return;
     if (!confirm('Wirklich sicher? ' + k.vorname + ' wird vollständig gelöscht.')) return;
-    melde('Wird gelöscht …');
+    meldeJetzt('Wird gelöscht …');
     kindLoeschen(id)
       .then(function (n) {
         return protokolliere({ aktion: 'kind_loeschen', codes: [id], anzahl: n.dokumente,
@@ -2745,7 +2879,10 @@
             laden();
           });
       })
-      .catch(function (e) { melde('Fehler: ' + esc(e.message), 'fehler'); });
+      .catch(function (e) {
+        meldeJetzt('<b>' + esc(k.vorname) + ' ist nicht vollständig gelöscht.</b> Fehler: ' + esc(e.message) +
+          ' Bitte noch einmal auf „Löschen“ tippen.', 'fehler');
+      });
   }
 
   // ---------- Eine Plattform zurücksetzen (Zahlenschwarm, Flaschenpost, Riff-Akten, Seesternwerkstatt, KI-Korallenriff, Chancenbucht, Leuchtturmuhr, Kieselwaage, Walgesang, Zeitenstrom, Satzwerft, Abyss of Numbers) ----------
@@ -2774,7 +2911,7 @@
         'Der Perlentaucher und die anderen Plattformen bleiben, wie sie sind.\n\n' +
         'Tipp: Vorher „Auskunft" anklicken, wenn du eine Kopie behalten willst.')) return;
     if (!confirm('Wirklich sicher? Der ' + pf.name + '-Stand von ' + k.vorname + ' wird gelöscht.')) return;
-    melde('Wird zurückgesetzt …');
+    meldeJetzt('Wird zurückgesetzt …');
     standLoeschen(pf.sammlung, id)
       .then(function (gab) {
         if (!gab) {
@@ -2812,13 +2949,25 @@
       });
   }
 
+  // Alle Perlentaucher-Stände frisch aus der Datenbank. Ein Lesefehler bricht
+  // das Aufräumen ab, es wird dann nichts gelöscht.
+  function perlentaucherStaende() {
+    return db.collection('fortschritt').get().then(function (snap) {
+      var alle = {};
+      snap.forEach(function (d) { alle[d.id] = d.data(); });
+      return alle;
+    });
+  }
+
   // Wer hat seit mindestens "grenze" Tagen nirgends geübt? Gezählt wird die
   // jüngste Aktivität aus dem Perlentaucher und aus allen anderen
   // Plattformen (zuletzt aus plattformAktiv). tage === null heißt: nie.
-  function inaktiveKinder(grenze, zuletzt) {
+  // stand: frisch gelesene Perlentaucher-Stände (perlentaucherStaende), nicht
+  // staende vom Öffnen der Seite: Dort sieht ein Lesefehler aus wie „nie geübt“.
+  function inaktiveKinder(grenze, zuletzt, stand) {
     var liste = [];
     kinder.forEach(function (k) {
-      var d = tageHer(letzterTag(staende[k.id]));
+      var d = tageHer(letzterTag(stand[k.id]));
       var t = zuletzt[k.id];
       var p = t ? Math.max(0, Math.floor((Date.now() - t) / 86400000)) : null;
       var tage = d === null ? p : (p === null ? d : Math.min(d, p));
@@ -2835,21 +2984,23 @@
       'Ein Schuljahr sind etwa 200 Tage. Kinder, die sich noch nie angemeldet haben, zählen mit.', '200');
     if (eingabe === null) return;
     var grenze = parseInt(eingabe, 10);
-    if (!(grenze >= 0)) { melde('Das war keine Zahl.', 'fehler'); return; }
+    if (!(grenze >= 0)) { meldeJetzt('Das war keine Zahl.', 'fehler'); return; }
 
-    melde('Die Stände aller Plattformen werden geprüft …');
-    plattformAktiv().then(function (zuletzt) {
-      var liste = inaktiveKinder(grenze, zuletzt);
-      if (!liste.length) { melde('Kein Kind ist so lange inaktiv. Es wurde nichts gelöscht.'); return; }
+    meldeJetzt('Die Stände aller Plattformen werden geprüft …');
+    var begonnen = false;
+    Promise.all([plattformAktiv(), perlentaucherStaende()]).then(function (r) {
+      var liste = inaktiveKinder(grenze, r[0], r[1]);
+      if (!liste.length) { meldeJetzt('Kein Kind ist so lange inaktiv. Es wurde nichts gelöscht.'); return; }
       if (!confirm('Diese ' + liste.length + ' Kinder endgültig löschen?\n\n' +
           liste.map(function (x) {
             return '• ' + x.kind.vorname + ' (' + (x.tage === null ? 'nie aktiv' : 'zuletzt vor ' + x.tage + ' Tagen') + ')';
           }).join('\n') +
           '\n\nFortschritt, Bilder und die Stände in ' + plattformNamen() + ' werden entfernt. ' +
-          'Das lässt sich nicht rückgängig machen.')) { melde('Abgebrochen. Es wurde nichts gelöscht.'); return; }
-      if (!confirm('Wirklich sicher? ' + liste.length + ' Kinder werden vollständig gelöscht.')) { melde('Abgebrochen. Es wurde nichts gelöscht.'); return; }
+          'Das lässt sich nicht rückgängig machen.')) { meldeJetzt('Abgebrochen. Es wurde nichts gelöscht.'); return; }
+      if (!confirm('Wirklich sicher? ' + liste.length + ' Kinder werden vollständig gelöscht.')) { meldeJetzt('Abgebrochen. Es wurde nichts gelöscht.'); return; }
 
-      melde(liste.length + ' Kinder werden gelöscht …');
+      meldeJetzt(liste.length + ' Kinder werden gelöscht …');
+      begonnen = true;
       var kette = Promise.resolve({ bilder: 0, ohneEintrag: 0 });
       var alle = ['perlentaucher'].concat(PLATTFORMEN.map(function (pf) { return pf.schluessel; }));
       liste.forEach(function (x) {
@@ -2870,7 +3021,9 @@
         laden();
       });
     }).catch(function (e) {
+      if (!begonnen) { meldeJetzt('Die Stände konnten nicht geprüft werden: ' + esc(e.message) + ' Es wurde nichts gelöscht.', 'fehler'); return; }
       melde('Fehler: ' + esc(e.message) + ' Bitte in der Kinderliste prüfen, ob schon Kinder gelöscht wurden.', 'fehler');
+      laden();
     });
   }
 
@@ -2909,7 +3062,9 @@
         'sitzen und welche Abzeichen verdient sind, bleibt erhalten.<br>' +
         '<b>Alles:</b> Das Kind fängt bei null an, auch die Wortstatistik und die Abzeichen sind weg.</p>';
     } else {
-      perlentaucher = '<p>' + esc(k.vorname) + ' hat im Perlentaucher noch nie geübt, hier gibt es nichts zurückzusetzen.</p>';
+      perlentaucher = staendeFehler[k.id]
+        ? '<p>Der Perlentaucher-Stand von ' + esc(k.vorname) + ' konnte nicht geladen werden. Bitte die Seite neu laden.</p>'
+        : '<p>' + esc(k.vorname) + ' hat im Perlentaucher noch nie geübt, hier gibt es nichts zurückzusetzen.</p>';
     }
     var andere = PLATTFORMEN.map(function (pf) {
       return '<button class="btn ghost" data-pfreset="' + esc(k.id) + '" data-sammlung="' + esc(pf.sammlung) + '">' +
