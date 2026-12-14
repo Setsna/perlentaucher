@@ -37,7 +37,7 @@
   // Plattformen, die eine Sperre für einzelne Kinder selbst prüfen (kinder/<code>.plattformenZu).
   // Nur sie bekommen im Reiter Plattformen den Knopf „Kinder wählen“. Ein Schlüssel kommt erst hier
   // hinein, wenn die Plattform mit der Prüfung live ist. Eine Zeile, damit der Test sie findet.
-  var KIND_SPERRE = ['walgesang'];
+  var KIND_SPERRE = ['zahlenschwarm', 'flaschenpost', 'riffakten', 'seesternwerkstatt', 'korallenriff', 'chancenbucht', 'leuchtturmuhr', 'kieselwaage', 'walgesang', 'zeitenstrom', 'satzwerft', 'abyss'];
   function plattformNamen() {
     var n = PLATTFORMEN.map(function (x) { return x.name; });
     return n.length > 1 ? n.slice(0, -1).join(', ') + ' und ' + n[n.length - 1] : n.join('');
